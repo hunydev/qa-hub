@@ -49,7 +49,7 @@ const TOOLS = [
         environment: { type: 'string', description: '브라우저/OS 등 (아는 경우)' },
         screenshot_urls: { type: 'array', items: { type: 'string' }, description: '테스터 캡처의 이슈 첨부용 URL' },
         agent_notes: { type: 'string', description: '의심 코드 위치(파일:줄)와 원인 추정, 명세 확인 필요 여부' },
-        needs_spec: { type: 'boolean', description: '명세에 없는 동작이라 확인이 필요하면 true' },
+        needs_spec: { type: 'boolean', description: '명세에 없는 동작이고 감독도 "미정/결정 필요"라고 했거나 감독이 답하지 못했으면 true' },
       },
       required: ['title', 'area', 'severity', 'steps', 'expected', 'actual'],
     },
@@ -69,7 +69,7 @@ const TOOLS = [
   },
   {
     name: 'ask_supervisor',
-    description: '코드와 문서로 판단할 수 없을 때 담당 개발 에이전트(감독)에게 묻는다. 의도된 동작인지, 명세 해석, 이미 아는 문제인지 등. 답을 받을 때까지 몇 분 걸릴 수 있다.',
+    description: '담당 개발 에이전트(감독)에게 묻는다. 명세(docs/features.md)에 없는 동작에 대한 제보는 이슈를 만들기 전에 반드시 이 도구로 의도된 동작인지 확인한다. 그 밖에 코드와 문서로 판단할 수 없을 때도 쓴다. 답을 받을 때까지 몇 분 걸릴 수 있다.',
     inputSchema: {
       type: 'object',
       properties: {
