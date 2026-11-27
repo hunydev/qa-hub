@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Huddle — 회의실 예약</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Huddle <span class="badge">DEV</span></h1>
+    <div id="user-area"></div>
+  </header>
+
+  <!-- 로그인: 개발 서버에서는 이름만 입력한다 -->
+  <section id="login" class="card hidden">
+    <h2>이름을 입력하세요</h2>
+    <form id="login-form">
+      <input id="login-name" placeholder="예: 홍길동" required />
+      <button type="submit">시작하기</button>
+    </form>
+  </section>
+
+  <main id="app" class="hidden">
+    <section class="card">
+      <h2>회의실</h2>
+      <ul id="room-list" class="rooms"></ul>
+    </section>
+
+    <section class="card">
+      <h2>새 예약</h2>
+      <form id="booking-form" class="grid">
+        <label>회의실 <select id="f-room" required></select></label>
+        <label>날짜 <input id="f-date" type="date" required /></label>
+        <label>시작 <input id="f-start" type="time" step="1800" required /></label>
+        <label>종료 <input id="f-end" type="time" step="1800" required /></label>
+        <label>참석 인원 <input id="f-attendees" type="number" min="1" value="2" required /></label>
+        <label class="wide">회의 제목 <input id="f-title" maxlength="80" /></label>
+        <button type="submit" class="wide">예약하기</button>
+      </form>
+      <p id="form-error" class="error"></p>
+    </section>
+
+    <section class="card">
+      <h2>오늘의 예약 현황 <small id="today-label"></small></h2>
+      <div id="timeline"></div>
+    </section>
+
+    <section class="card">
+      <h2>내 예약</h2>
+      <ul id="my-bookings" class="bookings"></ul>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

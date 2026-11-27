@@ -1,0 +1,10 @@
+{
+  "name": "@huddle/web",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Huddle 웹 클라이언트 (빌드 없이 ES 모듈로 동작, apps/api 개발 서버가 제공)",
+  "dependencies": {
+    "@huddle/shared": "0.3.0"
+  }
+}

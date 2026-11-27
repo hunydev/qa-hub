@@ -45,14 +45,21 @@ export function run(cmd, args, { input, cwd, env } = {}) {
   });
 }
 
-export const AREAS = {
-  'area:login': '로그인',
-  'area:rooms': '회의실 목록',
-  'area:booking': '예약 만들기',
-  'area:today': '오늘의 예약 현황',
-  'area:my-bookings': '내 예약 / 취소',
-  'area:other': '기타',
-};
+export const SITE_DIR = join(HERE, '..', 'site');
+
+/** 서비스 정보 (site/project.json) — 사이트와 데몬이 같은 파일을 쓴다 */
+export async function loadProject() {
+  return JSON.parse(await readFile(join(SITE_DIR, 'project.json'), 'utf8'));
+}
+
+/** 테스트 케이스 (site/cases.json) */
+export async function loadCases() {
+  return JSON.parse(await readFile(join(SITE_DIR, 'cases.json'), 'utf8')).cases;
+}
+
+/** project.json 의 areas → { 'area:x': '이름' } */
+export const areaMap = (project) => Object.fromEntries(project.areas.map((a) => [a.label, a.name]));
+
 export const SEVERITIES = {
   'severity:high': '높음',
   'severity:medium': '보통',

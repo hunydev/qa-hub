@@ -1,8 +1,7 @@
 {
   "apiBase": "https://qa-hub-api.<your-subdomain>.workers.dev",
   "daemonToken": "<wrangler secret DAEMON_TOKEN 과 같은 값>",
-  "repo": "hunydev/huddle",
-  "monorepoPath": "C:/path/to/huddle",
+  "monorepoPath": "C:/path/to/your-monorepo",
   "claudePath": "claude",
   "subagentModel": "haiku",
   "maxConcurrent": 3,

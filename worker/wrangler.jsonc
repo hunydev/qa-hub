@@ -9,11 +9,14 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }],
   "d1_databases": [
-    { "binding": "DB", "database_name": "qa-hub", "database_id": "3736627b-d688-4e6a-9ab5-a32ad3b79b5e" }
+    // wrangler d1 create qa-hub 출력의 database_id
+    { "binding": "DB", "database_name": "qa-hub", "database_id": "<D1_DATABASE_ID>" }
   ],
-  "kv_namespaces": [{ "binding": "SHOTS", "id": "e41351f636d742e49119399896863d91" }],
+  // wrangler kv namespace create SHOTS 출력의 id
+  "kv_namespaces": [{ "binding": "SHOTS", "id": "<KV_NAMESPACE_ID>" }],
   "vars": {
-    "ALLOWED_ORIGINS": "https://hunydev.github.io,http://localhost:5500"
+    // QA 허브 사이트 주소(GitHub Pages 등)와 로컬 확인용 주소. 쉼표로 구분, 끝 슬래시 없이
+    "ALLOWED_ORIGINS": "https://<github-owner>.github.io,http://localhost:5500"
   }
-  // secrets: ACCESS_CODE, DAEMON_TOKEN  (wrangler secret put)
+  // secrets (wrangler secret put): ACCESS_CODE, DAEMON_TOKEN
 }

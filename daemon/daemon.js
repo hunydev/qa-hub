@@ -10,9 +10,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import { HERE, DATA, CONTROL_FILE, log } from './lib.js';
+import { HERE, DATA, CONTROL_FILE, log, loadProject, loadCases } from './lib.js';
 
 const cfg = JSON.parse(await readFile(join(HERE, 'config.json'), 'utf8'));
+const project = await loadProject();
 const MONOREPO = resolve(cfg.monorepoPath);
 const SHOTS_DIR = join(DATA, 'shots');
 const SESSIONS_FILE = join(DATA, 'sessions.json');
@@ -22,7 +23,7 @@ const CONTROL_URL = `http://127.0.0.1:${cfg.controlPort}`;
 await mkdir(SHOTS_DIR, { recursive: true });
 await writeFile(
   CONTROL_FILE,
-  JSON.stringify({ url: CONTROL_URL, token: CONTROL_TOKEN, apiBase: cfg.apiBase, repo: cfg.repo }, null, 2),
+  JSON.stringify({ url: CONTROL_URL, token: CONTROL_TOKEN, apiBase: cfg.apiBase }, null, 2),
 );
 
 // 감독 세션이 쓸 MCP 설정 (claude --mcp-config 로 넘긴다)
@@ -35,12 +36,24 @@ await writeFile(
   ),
 );
 
-// 서브 에이전트 시스템 프롬프트 (테스트 케이스 포함)
-const cases = JSON.parse(await readFile(join(HERE, '..', 'site', 'cases.json'), 'utf8')).cases;
-const casesText = cases
-  .map((c) => `- ${c.id} ${c.title} (${c.feature}) — 절차: ${c.steps.join(' / ')} — 기대: ${c.expected.join(' / ')}`)
-  .join('\n');
-const SYSTEM_PROMPT = (await readFile(join(HERE, 'prompts', 'subagent.md'), 'utf8')).replace('{{CASES}}', casesText);
+// 서브 에이전트 시스템 프롬프트: prompts/subagent.md 에 project.json · cases.json 내용을 채운다
+const cases = await loadCases();
+const fill = {
+  SERVICE_NAME: project.service.name,
+  SERVICE_DESC: project.service.description,
+  SPEC_DOCS: project.specDocs.map((d) => `\`${d.path}\`(${d.title})`).join(', '),
+  CONTEXT_DOCS: project.contextDocs.map((p) => `\`${p}\``).join(', '),
+  AREAS: project.areas.map((a) => `- \`${a.label}\` ${a.name}${a.description ? ` — ${a.description}` : ''}`).join('\n'),
+  CASES: cases
+    .map((c) => `- ${c.id} ${c.title} (${c.feature ?? c.area}) — 절차: ${c.steps.join(' / ')} — 기대: ${c.expected.join(' / ')}`)
+    .join('\n'),
+};
+const SYSTEM_PROMPT = (await readFile(join(HERE, 'prompts', 'subagent.md'), 'utf8')).replace(
+  /\{\{(\w+)\}\}/g,
+  (m, key) => fill[key] ?? m,
+);
+// 서브 에이전트가 실제로 받는 프롬프트를 확인할 수 있게 남겨 둔다
+await writeFile(join(DATA, 'subagent-prompt.md'), SYSTEM_PROMPT);
 
 const SUBAGENT_TOOLS = [
   'Read',
@@ -358,7 +371,7 @@ const controlServer = createServer(async (req, res) => {
 
 controlServer.listen(cfg.controlPort, '127.0.0.1', () => {
   log(`제어 API ${CONTROL_URL}`);
-  log(`모노레포 ${MONOREPO}`);
+  log(`서비스 ${project.service.name} · 저장소 ${project.repo} · 모노레포 ${MONOREPO}`);
   log(`감독 세션 실행: (모노레포 폴더에서) claude --mcp-config "${join(DATA, 'supervisor.mcp.json')}" --dangerously-load-development-channels server:qa-supervisor`);
   connectRelay();
 });

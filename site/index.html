@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Huddle QA 허브</title>
+  <title>QA 허브</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" />
   <link rel="stylesheet" href="styles.css" />
@@ -12,7 +12,7 @@
   <!-- 입장 -->
   <section id="gate" class="gate hidden">
     <div class="gate-card">
-      <h1>Huddle QA 허브</h1>
+      <h1 class="js-hub-title">QA 허브</h1>
       <p class="muted">사내 테스트에 참여해 주셔서 고마워요. 이름은 이슈의 <b>제보자</b>로 기록돼요.</p>
       <form id="gate-form">
         <label>이름 <input id="gate-name" required maxlength="30" placeholder="홍길동" /></label>
@@ -26,7 +26,7 @@
   <div id="app" class="hidden">
     <header class="topbar">
       <div class="brand">
-        <strong>Huddle QA 허브</strong>
+        <strong class="js-hub-title">QA 허브</strong>
         <span class="chip" id="service-label"></span>
       </div>
       <nav>
@@ -50,7 +50,7 @@
             <li>화면을 보여주고 싶으면 <b>[테스트 탭 공유]</b> → 개발 서버 탭 선택 → 문제가 보일 때 <b>[📸 캡처]</b>.
               캡처는 메시지를 보낼 때만 에이전트에게 전달돼요.</li>
           </ol>
-          <p class="muted">기대 동작의 기준: <a id="spec-link" target="_blank" rel="noopener">기능 명세</a></p>
+          <p class="muted">기대 동작의 기준: <span id="spec-links"></span></p>
         </section>
 
         <section id="cases" class="card">
@@ -86,7 +86,7 @@
         </div>
         <div id="attachments" class="attachments"></div>
         <form id="chat-form" class="chat-form">
-          <textarea id="chat-input" rows="3" placeholder="예: 회의실 A 10시~11시 예약하고 11시~12시 예약했는데 이미 예약됐다고 나와요 (이미지 붙여넣기 가능)"></textarea>
+          <textarea id="chat-input" rows="3" placeholder="본 것과 기대한 것을 편하게 적어 주세요 (이미지 붙여넣기 가능)"></textarea>
           <button type="submit" id="send-btn">보내기</button>
         </form>
       </aside>

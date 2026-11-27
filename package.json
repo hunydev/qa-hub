@@ -1,0 +1,15 @@
+{
+  "name": "qa-hub",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "사내 테스트용 QA 허브 하네스: 가이드·체크리스트 사이트 + AI 에이전트 제보 접수",
+  "scripts": {
+    "doctor": "node scripts/doctor.js",
+    "setup:monorepo": "node scripts/setup-monorepo.js",
+    "daemon": "npm --prefix daemon start"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

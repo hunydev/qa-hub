@@ -1,0 +1,80 @@
+name: QA 테스트 제보
+description: 사내 테스트 중 발견한 버그나 개선점을 제보합니다. (AI 에이전트도 같은 형식으로 등록합니다)
+title: "[QA] "
+labels: ["qa"]
+body:
+  - type: input
+    id: reporter
+    attributes:
+      label: 제보자
+      description: GitHub 계정이 없어도 됩니다. 이름을 적어 주세요.
+      placeholder: 홍길동
+    validations:
+      required: true
+  - type: input
+    id: test_case
+    attributes:
+      label: 관련 테스트 케이스
+      description: QA 허브의 테스트 케이스 ID (예. TC-03). 없으면 비워 두세요.
+      placeholder: TC-03
+  - type: dropdown
+    id: area
+    attributes:
+      label: 영역
+      options:
+        - 로그인
+        - 회의실 목록
+        - 예약 만들기
+        - 오늘의 예약 현황
+        - 내 예약 / 취소
+        - 기타
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 심각도
+      description: "높음: 핵심 기능 불가·데이터 손상·보안 / 보통: 기능 오동작이지만 우회 가능 / 낮음: 표시·문구·사소한 불편"
+      options:
+        - 높음
+        - 보통
+        - 낮음
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 절차
+      placeholder: |
+        1. 회의실 B 선택, 10:00–11:00 예약
+        2. 같은 회의실 11:00–12:00 예약 시도
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 결과
+      description: 기능 명세(docs/features.md) 기준
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 실제 결과
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 스크린샷
+      description: 이미지를 붙여 넣거나 링크를 적어 주세요.
+  - type: input
+    id: environment
+    attributes:
+      label: 환경
+      placeholder: Chrome 131 / Windows 11 / dev 서버 v0.3.0
+  - type: textarea
+    id: agent_notes
+    attributes:
+      label: 에이전트 분석 (선택)
+      description: AI 에이전트가 등록한 경우 의심 코드 위치와 판단 근거를 적습니다.

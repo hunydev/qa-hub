@@ -1,6 +1,4 @@
 {
-  "service": "Huddle v0.3",
-  "spec": "https://github.com/hunydev/huddle/blob/main/docs/features.md",
   "cases": [
     {
       "id": "TC-01",

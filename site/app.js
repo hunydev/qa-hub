@@ -10,6 +10,7 @@ const state = {
   name: store.get('qa:name'),
   code: store.get('qa:code'),
   clientId: store.get('qa:clientId'),
+  project: null, // project.json
   cases: [],
   progress: [],
   attachments: [], // { blob, url }
@@ -67,11 +68,24 @@ $('#leave').addEventListener('click', () => {
 // ---------------- 테스트 케이스 ----------------
 const STATUS_LABEL = { pass: '통과', fail: '실패', blocked: '막힘', todo: '미진행' };
 
+async function loadProject() {
+  state.project = await fetch('project.json').then((r) => r.json());
+  const { service } = state.project;
+  const title = `${service.name} QA 허브`;
+  document.title = title;
+  document.querySelectorAll('.js-hub-title').forEach((el) => (el.textContent = title));
+}
+
 async function loadCases() {
   const data = await fetch('cases.json').then((r) => r.json());
   state.cases = data.cases;
-  $('#service-label').textContent = data.service;
-  $('#spec-link').href = data.spec;
+  const p = state.project;
+  $('#service-label').textContent = `${p.service.name} ${p.service.version ?? ''}`.trim();
+  $('#spec-links').innerHTML = p.specDocs
+    .map((d) => `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>`)
+    .join(', ');
+  $('#dev-link').href = p.devServerUrl;
+  if (p.chatPlaceholder) $('#chat-input').placeholder = p.chatPlaceholder;
 }
 
 function myStatus(caseId) {
@@ -187,7 +201,7 @@ async function loadHistory() {
   const list = await api(`/api/messages?clientId=${state.clientId}`);
   $('#messages').innerHTML = '';
   if (!list.length) {
-    addMessage('agent', `안녕하세요 ${state.name}님! Huddle 테스트하다가 이상한 점이 있으면 편하게 말해 주세요. 화면을 같이 보여주시면 더 빨리 파악할 수 있어요.`);
+    addMessage('agent', `안녕하세요 ${state.name}님! ${state.project.service.name} 테스트하다가 이상한 점이 있으면 편하게 말해 주세요. 화면을 같이 보여주시면 더 빨리 파악할 수 있어요.`);
   }
   for (const m of list) addMessage(m.role, m.text, m.shots);
 }
@@ -355,7 +369,6 @@ async function start() {
   $('#gate').classList.add('hidden');
   $('#app').classList.remove('hidden');
   $('#me-name').textContent = `${state.name} 님`;
-  $('#dev-link').href = CFG.devServerUrl;
   await loadCases();
   await Promise.all([loadProgress(), loadIssues(), loadHistory(), loadStatus()]).catch((err) => {
     if (err.status === 401) {
@@ -367,6 +380,7 @@ async function start() {
   setInterval(() => loadStatus().catch(() => {}), 30000);
 }
 
+await loadProject();
 if (state.name && state.code) start();
 else {
   $('#gate').classList.remove('hidden');

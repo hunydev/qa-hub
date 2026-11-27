@@ -3,12 +3,14 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { readControl, control, run, AREAS, SEVERITIES } from './lib.js';
+import { readControl, control, run, loadProject, areaMap, SEVERITIES } from './lib.js';
 
 const CLIENT_ID = process.env.QA_CLIENT_ID;
 const TESTER = process.env.QA_TESTER;
 const ctl = await readControl();
-const REPO = ctl.repo;
+const project = await loadProject();
+const AREAS = areaMap(project);
+const REPO = project.repo;
 const SHOT_PREFIX = `${ctl.apiBase}/shots/`;
 
 const gh = (args, input) => run('gh', [...args, '--repo', REPO], { input });
@@ -19,11 +21,11 @@ const fail = (t) => ({ content: [{ type: 'text', text: t }], isError: true });
 const TOOLS = [
   {
     name: 'search_issues',
-    description: 'Huddle 저장소의 QA 이슈(qa 라벨)를 검색한다. 이슈를 만들기 전에 중복 확인용으로 반드시 쓴다. query 없이 부르면 최근 열린 이슈 전체.',
+    description: '모노레포 저장소의 QA 이슈(qa 라벨)를 검색한다. 이슈를 만들기 전에 중복 확인용으로 반드시 쓴다. query 없이 부르면 최근 열린 이슈 전체.',
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'GitHub 검색어 (제목/본문 키워드). 예: "연속 예약", "시간 표시"' },
+        query: { type: 'string', description: 'GitHub 검색어 (제목/본문 키워드). 증상을 나타내는 짧은 단어 위주' },
         include_closed: { type: 'boolean', description: '닫힌 이슈도 포함할지 (기본 false)' },
       },
     },
@@ -39,10 +41,13 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        title: { type: 'string', description: '증상 중심의 짧은 제목 ([QA] 접두어는 자동)' },
-        area: { type: 'string', enum: Object.keys(AREAS) },
+        title: { type: 'string', description: '증상 중심의 짧은 제목 ([QA] 접두어는 자동)' },        area: {
+          type: 'string',
+          enum: Object.keys(AREAS),
+          description: project.areas.map((a) => `${a.label}: ${a.name}`).join(' / '),
+        },
         severity: { type: 'string', enum: Object.keys(SEVERITIES), description: '높음: 핵심 기능 불가·데이터 손상·보안 / 보통: 오동작이지만 우회 가능 / 낮음: 표시·문구' },
-        test_case: { type: 'string', description: '관련 테스트 케이스 ID (예: TC-04). 없으면 생략' },
+        test_case: { type: 'string', description: '관련 테스트 케이스 ID (TC-00 형식). 없으면 생략' },
         steps: { type: 'string', description: '재현 절차 (번호 목록)' },
         expected: { type: 'string', description: '기대 결과 (명세 기준)' },
         actual: { type: 'string', description: '실제 결과' },
