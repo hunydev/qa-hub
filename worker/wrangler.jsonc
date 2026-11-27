@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "qa-hub-api",
+  "main": "src/index.js",
+  "compatibility_date": "2025-11-01",
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "qa-hub", "database_id": "3736627b-d688-4e6a-9ab5-a32ad3b79b5e" }
+  ],
+  "kv_namespaces": [{ "binding": "SHOTS", "id": "e41351f636d742e49119399896863d91" }],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://hunydev.github.io,http://localhost:5500"
+  }
+  // secrets: ACCESS_CODE, DAEMON_TOKEN  (wrangler secret put)
+}

@@ -1,0 +1,16 @@
+{
+  "name": "qa-hub-daemon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "내 PC에서 도는 QA 허브 데몬: 채팅 중계, 서브 에이전트 실행, 감독 채널",
+  "scripts": {
+    "start": "node daemon.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
