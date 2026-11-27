@@ -29,8 +29,11 @@ export default {
 
     try {
       const res = await route(req, env, url);
-      for (const [k, v] of Object.entries(corsHeaders)) res.headers.set(k, v);
-      return res;
+      if (res.status === 101) return res; // WebSocket 업그레이드는 CORS가 필요 없다
+      // Durable Object가 돌려준 응답은 헤더가 읽기 전용이라 새 응답으로 복사한다
+      const out = new Response(res.body, res);
+      for (const [k, v] of Object.entries(corsHeaders)) out.headers.set(k, v);
+      return out;
     } catch (err) {
       console.error(err);
       return json({ error: 'internal error' }, 500, corsHeaders);
