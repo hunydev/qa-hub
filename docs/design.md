@@ -1,0 +1,415 @@
+# qa-hub 설계 문서 (v0.1)
+
+> 상태: v0.1 구현 완료 · 2026-11-28
+> 근거: Huddle 데모 구현과 실측(Claude Code CLI·데스크톱, Codex CLI 0.169)
+>
+> **구현 확인 (Huddle 리허설)**: 제보 → 티켓(builtin), 비동기 질문 → 감독(Claude Code 데스크톱, background 깨우기) → 서브 세션 재개 → needs-spec,
+> 재검증(fix-ready → 테스터 확인 → verified), Codex 실행기(이미지·세션 이어가기·MCP), 테스터 화면·개발자 화면.
+> **2차 검증 (가이드대로 새로 구축)**: GitHub 트래커(중복 → 기존 이슈 댓글 + 허브 미러, 새 이슈·라벨, fix-ready → verified 시 이슈 닫힘),
+> `hub pages`(Pages 저장소 생성·배포, CORS), Codex 감독 wait-loop(`--add-dir <harness>` + 로컬 네트워크 허용 필요).
+> 아직 실측하지 않은 것: ChatGPT 데스크톱.
+
+---
+
+## 1. 한 줄 정의
+
+> **개발 에이전트가 사람 테스터를 맞이하고, 그들의 말을 티켓으로 바꾸고, QA 기간을 운영하게 해 주는 하네스.**
+
+- **쓰는 사람**: AI 에이전트(Claude Code, Codex 등)와 함께 서비스·기능·도구를 개발하는 개발자
+- **쓰는 때**: 1차 개발이 끝나고, 사내·팀·QA팀처럼 실제 사람에게 테스트를 맡기려 할 때
+- **형태**: 설치형 제품이 아니다. 개발자의 에이전트가 읽고 따라 하는 **가이드 + 런타임 코드 + 템플릿** 저장소다 (스킬·플러그인 성격)
+- **주인공**: 개발자의 에이전트. 개발자는 지시하고 결정한다
+
+## 2. 결정 사항 요약
+
+| # | 결정 | 내용 |
+|---|---|---|
+| D1 | 지원 에이전트 | Claude Code(데스크톱·CLI), Codex(ChatGPT 데스크톱·CLI) |
+| D2 | 감독 연결 | Claude Code channels에 의존하지 않는다. "백그라운드 완료 → 메인 세션 재반응"을 기본으로 하고, 안 되는 에이전트는 대체 방식을 쓴다 |
+| D3 | 질문 흐름 | 비동기. 서브 세션은 질문을 남기고 차례를 끝낸다. 답이 오면 다시 불려 마무리한다 |
+| D4 | 티켓 저장소 | GitHub Issues 또는 **허브 자체 티켓 보드**(D1) + 내보내기(CSV/Markdown). 외부 트래커는 나중에 어댑터로 |
+| D5 | 관찰 | 에이전트에게 묻기(요약·판단) + 허브의 **개발자 화면**(한눈에 보기) |
+| D6 | 재검증 순환 | v0.1은 "확인 요청" 상태와 수동 처리만, v0.2에서 자동화 |
+| D7 | 계정 | 운영자 본인의 로그인(구독 또는 API 키)으로 동작한다. 하네스는 로그인을 제공하지 않는다. 플랜 약관 확인을 안내한다 |
+| D8 | 사이트 | 허브 앱은 서비스와 무관한 범용 정적 앱이다. 서비스 내용은 Worker API에서 받는다. 기본 호스팅은 GitHub Pages |
+
+## 3. 용어
+
+| 용어 | 뜻 |
+|---|---|
+| **개발자** | qa-hub를 쓰는 사람. 서비스 담당 |
+| **개발 에이전트 (감독)** | 개발자와 함께 서비스를 만든 에이전트 세션. qa-hub를 설치하고, QA 기간 동안 서브 세션의 질문에 답한다 |
+| **서브 세션** | 테스터 한 명을 맡는 가벼운 에이전트 세션. 헤드리스로 실행되고 대화가 이어진다 |
+| **테스터** | 테스트를 맡은 사람. 계정 없이 이름과 접근 코드로 들어온다 |
+| **허브** | 테스터와 개발자가 보는 웹 화면 + Cloudflare 백엔드 |
+| **하네스** | 이 저장소. 가이드, 런타임 코드, 템플릿 |
+| **인스턴스** | 서비스 하나에 대한 qa-hub 설정과 콘텐츠. 개발자 프로젝트 안의 `.qa-hub/` |
+| **로컬 런타임** | 개발자 PC에서 도는 `qa-hub` 명령과 데몬. 중계 연결, 서브 세션 실행, 질문 전달을 맡는다 |
+
+## 4. 전체 흐름
+
+| 단계 | 누가 | 무엇을 | 산출물 | 사람이 할 일 |
+|---|---|---|---|---|
+| **0. 진입** | 개발자 → 에이전트 | "qa-hub 써서 테스트 준비해 줘" + 저장소 주소 | — | 지시 |
+| **1. 진단** | 에이전트 | 하네스 받기, 에이전트 종류·능력 확인, OS·도구 확인, GitHub 사용 여부·저장소·공개 범위 확인 | `.qa-hub/qa-hub.config.json` 초안 | 질문에 답 |
+| **2. 기반 구축** | 에이전트 | wrangler 설치 → Cloudflare 로그인 요청 → D1·KV·Worker 배포 → 허브 사이트 배포(Pages) → 트래커 준비(라벨·템플릿 또는 자체 보드) | 배포된 허브, 비밀값 | 로그인, 외부 리소스 생성 승인 |
+| **3. 테스트 콘텐츠** | 에이전트 | 코드를 읽고 명세(기대 동작)·영역·테스트 케이스·테스터 안내문 초안 작성 → 개발자 검토 → `qa-hub publish` | `.qa-hub/spec.md`, `cases.yml`, `guide.md` | 검토·수정 |
+| **4. 개장** | 에이전트 | 로컬 런타임 실행, 감독 깨우기 방식 시작, 점검, 테스터 공지문 작성 | 공지문 (허브 주소, 접근 코드, 기간, 대상 환경) | 공지 발송 |
+| **5. 테스트 운영** | 테스터·서브 세션 | 가이드대로 테스트, 진행 체크, 채팅 제보 → 되묻기 → 판단 → 중복 합치기 → 티켓 | 티켓, 진행 현황 | 테스트 |
+| **5a. 질문 처리** | 서브 세션 → 감독 → (개발자) | 모르는 것은 감독에게, 감독이 결정 못 하면 개발자에게 | 결정, 명세 보강 | 필요할 때만 결정 |
+| **6. 관찰·처리** | 개발자·에이전트 | "QA 현황 알려줘", 개발자 화면, 티켓 수정 | 수정 커밋 | 우선순위 결정 |
+| **7. 재검증** | 에이전트·테스터 | 수정 배포 → 티켓을 "확인 요청"으로 → 제보자에게 안내 → 재확인 | 닫힘 또는 다시 열림 | (v0.1 수동) |
+| **8. 종료** | 에이전트 | 리포트 작성, 접근 차단, 데이터·리소스 정리 결정 | `qa-report.md` | 정리 범위 결정 |
+
+QA 기간(4–7단계) 동안 **개발자 PC, 로컬 런타임, 감독 세션이 켜져 있어야 한다.** 꺼지면 허브는 "오프라인"을 안내하고 메시지는 기록만 된다.
+
+## 5. 아키텍처
+
+```
+ 테스터 / 개발자 브라우저
+   │  허브 앱 (범용 정적 앱, GitHub Pages)
+   │   - 테스터 화면: 안내·케이스·진행 체크·채팅·탭 캡처·내 제보
+   │   - 개발자 화면: 진행률·질문함·티켓·테스터별 대화
+   │ HTTPS / WSS
+   ▼
+ Cloudflare Worker  (하네스의 worker/, 인스턴스마다 배포)
+   ├─ D1 : 허브 콘텐츠 · 진행 현황 · 채팅 · 질문 · 티켓(자체 보드) · 티켓 요약
+   ├─ KV : 탭 캡처
+   └─ Durable Object Relay : 채팅 중계 (로컬 런타임 연결 1개)
+   ▲ WSS (개발자 PC가 바깥으로 여는 연결 하나)
+   │
+ 개발자 PC
+   ├─ 로컬 런타임  qa-hub serve
+   │    ├─ 서브 세션 실행기 (claude -p | codex exec), 테스터별 세션 이어가기
+   │    ├─ 서브 세션용 MCP (이슈 검색·등록·댓글, 질문 남기기)
+   │    ├─ 질문함 (로컬 상태 + D1 기록)
+   │    └─ 제어 API 127.0.0.1
+   └─ 개발 에이전트 (감독)
+        ├─ 깨우기: qa-hub watch (백그라운드) | 대기 루프 | 수동 | 헤드리스 분기
+        └─ 답하기: qa-hub answer … | MCP qa_answer
+```
+
+### 5.1 하네스와 인스턴스
+
+| | 하네스 (이 저장소) | 인스턴스 (개발자 프로젝트의 `.qa-hub/`) |
+|---|---|---|
+| 내용 | 가이드, 런타임 코드, 허브 앱, Worker, 템플릿 | 설정, 명세, 케이스, 안내문, 로컬 상태 |
+| 갱신 | git pull / 플러그인 업데이트 | 개발자·에이전트가 편집 |
+| 커밋 | 하네스 저장소 | 프로젝트 저장소 (`state/`와 비밀값은 gitignore) |
+
+```
+qa-hub/ (하네스)
+├─ AGENTS.md                 모든 에이전트의 진입점: "이 순서대로 읽고 따라 하라"
+├─ CLAUDE.md                 → AGENTS.md 참조 (Claude Code용 진입)
+├─ .claude-plugin/           Claude Code 플러그인 정의 (선택 설치 경로)
+├─ guide/                    에이전트용 단계별 가이드 (에이전트 중립 Markdown)
+│  ├─ 00-overview.md  01-diagnose.md  02-infra.md  03-content.md
+│  ├─ 04-open.md  05-supervise.md  06-observe.md  07-reverify.md  08-close.md
+│  └─ agents/claude-code.md  agents/codex.md     에이전트별 차이
+├─ runtime/                  로컬 런타임 (Node 22, 의존성: MCP SDK)
+│  ├─ cli.js                 qa-hub 명령
+│  ├─ daemon/  mcp/  runners/ (claude.js, codex.js)  trackers/ (github.js, builtin.js)
+├─ worker/                   Cloudflare Worker
+├─ hub/                      허브 정적 앱 (테스터·개발자 화면)
+├─ templates/instance/       .qa-hub 뼈대
+└─ examples/huddle/          리허설 데모 + 정답지
+
+<프로젝트>/.qa-hub/ (인스턴스)
+├─ qa-hub.config.json        설정 (§10)
+├─ spec.md                   기대 동작 (명세)
+├─ cases.yml                 테스트 케이스
+├─ guide.md                  테스터 안내문
+├─ prompts/                  (선택) 서브 세션 프롬프트 덮어쓰기
+└─ state/                    로컬 상태: 세션 매핑, 캡처 사본, 렌더링된 프롬프트 (gitignore)
+```
+
+### 5.2 허브 콘텐츠는 API로 받는다
+
+허브 앱은 서비스 내용을 하나도 담지 않는다. `qa-hub publish`가 인스턴스의 명세·케이스·안내문·영역을 Worker(D1)에 올리고, 허브 앱은 `GET /api/hub`로 받아 그린다.
+- 케이스를 고쳐도 사이트를 다시 배포할 필요가 없다
+- 명세를 허브 안에서 보여 주므로 private 저장소 링크 문제가 없다
+- 허브 앱 배포 시 인스턴스마다 다른 값은 `apiBase` 하나뿐이다
+
+## 6. 에이전트 중립성
+
+### 6.1 능력 진단 (1단계)
+
+에이전트는 자기 종류를 밝히고, 런타임은 실제로 확인한다 (`qa-hub doctor --agent`).
+
+| 능력 | 확인 방법 | 쓰임 |
+|---|---|---|
+| `background_wake` 백그라운드 작업 완료 시 메인 세션 재반응 | 에이전트 자기 신고 + 시험 (`qa-hub watch --test`) | 감독 깨우기 방식 |
+| `mcp` MCP 서버 사용 | 설정 확인 | 감독용 MCP 도구 |
+| `headless_cli` | `claude --version` / `codex --version`, 로그인 상태 | 서브 세션 실행기 |
+| `session_resume` | 실행기 시험 | 테스터별 대화 유지 |
+| `image_input` | 실행기 시험 | 탭 캡처 이해 |
+
+### 6.2 지원 매트릭스 (실측 기준)
+
+| | Claude Code CLI | Claude Code 데스크톱 | Codex CLI | ChatGPT 데스크톱 (Codex) |
+|---|---|---|---|---|
+| 감독: 백그라운드 재반응 | ✅ | ✅ | ❌ (0.169) | ❓ 확인 필요 |
+| 감독: MCP 도구 | ✅ | ✅ | ✅ | ❓ |
+| 서브 세션 실행기 | `claude -p` ✅ | (CLI 사용) | `codex exec` ✅ | (CLI 사용) |
+| 세션 이어가기 | `--resume` ✅ | — | `exec resume` ✅ (모노레포 폴더 안에서) | — |
+| 이미지 | 파일 Read ✅ | — | `-i` ✅ | — |
+| MCP 자동 승인 | `--allowedTools` ✅ | — | `-c mcp_servers.<s>.tools.<t>.approval_mode="approve"` ✅ | — |
+| 읽기 범위 제한 | `dontAsk` + 허용 목록 (모노레포 밖 차단은 미검증) | — | ❌ read-only도 전체 읽기 가능 | — |
+
+서브 세션은 어떤 감독을 쓰든 **CLI(`claude` 또는 `codex`) 중 하나가 PC에 설치·로그인되어 있어야** 한다. 감독과 서브 세션은 서로 다른 에이전트여도 된다.
+
+### 6.3 감독 깨우기 방식
+
+| 방식 | 동작 | 대상 | 특징 |
+|---|---|---|---|
+| **background** (기본, 가능할 때) | 감독이 `qa-hub watch`를 백그라운드로 띄운다. 이벤트가 생기면 출력하거나 종료해 감독을 깨운다. 감독이 처리하고 다시 띄운다 | Claude Code | 개발과 동시에 처리, 실시간 |
+| **wait-loop** | 감독 전용 세션이 `qa-hub watch --once`(또는 MCP `qa_wait_for_event`)로 다음 이벤트를 기다리고, 처리하고, 다시 기다린다 | Codex 등 재반응이 없는 에이전트 | 기다리는 동안 그 세션은 대화를 못 한다. 사람이 끼어들면 중단 |
+| **manual** | 질문이 쌓인다. 개발자가 "QA 질문 확인해"라고 하면 처리한다 | 전부 | 가장 단순. 테스터 대기가 길어질 수 있다 |
+| **headless-fork** | 로컬 런타임이 감독 세션을 헤드리스로 분기해(`codex exec fork`, `claude -p --resume … --fork-session`) 답을 받는다. 원본 세션에는 나중에 요약을 보고한다 | CLI 세션 이어가기가 되는 에이전트 | 자동, 개발 흐름을 방해하지 않는다. 원본 세션은 답한 사실을 모른다 |
+
+설정 `supervisor.wake`로 고른다. 1단계 진단 결과로 기본값을 제안한다.
+
+### 6.4 서브 세션 실행기 인터페이스
+
+```ts
+interface Runner {
+  id: 'claude' | 'codex'
+  check(): Promise<{ ok: boolean; version: string; loggedIn: boolean }>
+  run(input: {
+    cwd: string                 // 프로젝트 루트 (모노레포)
+    sessionId?: string          // 이어갈 세션
+    systemPrompt: string        // 렌더링된 서브 세션 지침
+    message: string             // 테스터 메시지 (+ 첨부 설명)
+    images: string[]            // 캡처 로컬 경로
+    mcp: { name: string; command: string; args: string[]; env: Record<string, string>; autoApprove: string[] }
+    model?: string; effort?: string
+    onEvent(e: { kind: 'tool' | 'message'; name?: string }): void   // 테스터 화면 상태 표시용
+  }): Promise<{ sessionId: string; text: string }>
+}
+```
+
+| | claude | codex |
+|---|---|---|
+| 실행 | `claude -p --output-format stream-json --verbose` | `codex exec --json -C <cwd>` |
+| 이어가기 | `--resume <id>` / 새로: `--session-id <uuid>` | `codex exec resume <id>` (cwd에서 실행) |
+| 지침 | `--append-system-prompt` | 첫 메시지 앞에 붙이거나 `-c developer_instructions` (확인 필요) |
+| 도구 제한 | `--allowedTools` + `--disallowedTools` + `--permission-mode dontAsk` | `-s read-only` + 셸 비활성화 방법 확인 필요 |
+| MCP | `--mcp-config <file> --strict-mcp-config` | `-c mcp_servers.<s>.command/args/env` |
+| 이미지 | 프롬프트에 경로 → Read | `-i <file>` |
+| 모델 | `--model haiku` | `-m <가벼운 모델> -c model_reasoning_effort="low"` |
+
+### 6.5 진입점
+
+- **`AGENTS.md`**: 모든 에이전트가 읽는 진입 문서. 역할, 단계, 가이드 위치, 사람에게 맡길 것을 적는다.
+- **`CLAUDE.md`**: `AGENTS.md`를 보라는 한 줄과 Claude 전용 팁.
+- **Claude Code 플러그인** (선택): `guide/`를 스킬로 노출한다.
+- 개발자는 에이전트에게 이렇게만 말하면 된다: "github.com/hunydev/qa-hub 의 AGENTS.md를 읽고 테스트 준비해 줘"
+
+## 7. 질문 프로토콜 (비동기)
+
+### 7.1 흐름
+
+```
+서브 세션: 명세에 없음 → qa_ask(question, context) → "확인 후 알려드릴게요" → 차례 종료
+   │                                                  테스터 화면: "개발 담당 확인 중"
+   ▼
+질문함: status = open
+   │  감독 깨우기 (§6.3)
+   ▼
+감독: 코드·명세·개발 맥락 확인
+   ├─ 결정 가능 → qa-hub answer <id> --decision intended|bug|undecided --note "..." [--tester-message "..."]
+   └─ 결정 불가 → 개발자에게 질문 → 답을 받아 answer, 필요하면 spec.md 보강 후 publish
+   ▼
+질문함: status = answered → 로컬 런타임이 그 테스터의 서브 세션을 이어서 실행
+   ▼
+서브 세션: 답을 반영해 처리 (설명만 / 버그 등록 / needs-spec 등록) → 테스터에게 안내
+```
+
+### 7.2 질문 데이터
+
+```jsonc
+{
+  "id": "q_7",
+  "tester": "정테스터", "clientId": "…", "sessionId": "…",
+  "question": "지난 시간 예약이 되는데 의도된 동작인가요?",
+  "context": "spec F3에 과거 시간 규칙 없음. validation.js에 검사 없음",
+  "status": "open | answered | expired",
+  "decision": "intended | bug | undecided",
+  "note": "감독이 서브 세션에 주는 설명",
+  "testerMessage": "테스터에게 전할 문구 (선택)",
+  "decidedBy": "agent | human",
+  "createdAt": "…", "answeredAt": "…"
+}
+```
+
+### 7.3 정책
+
+| 설정 | 값 | 뜻 |
+|---|---|---|
+| `supervisor.batch` | `immediate` / `"15m"` 등 | 깨우기를 즉시 할지 모아서 할지 |
+| `supervisor.expireAfter` | 예: `"4h"` | 답이 없으면 `undecided`로 처리하고 needs-spec 티켓으로 남긴다 |
+| `supervisor.escalate` | `when-unsure` (기본) / `always` / `never` | 감독이 개발자에게 넘기는 기준 |
+
+같은 내용의 질문이 다시 오면 서브 세션은 이전 답(또는 needs-spec 티켓)을 따른다. 감독이 결정한 내용은 `spec.md`에 반영하는 것을 원칙으로 한다.
+
+## 8. 티켓
+
+### 8.1 상태
+
+```
+open ──▶ fix-ready(확인 요청) ──▶ verified ──▶ closed
+  │            │
+  │            └──▶ reopened ──▶ open
+  └──(needs-spec 라벨: 결정 대기, 결정되면 open 또는 closed)
+```
+v0.1: `fix-ready`는 감독이 수동으로 지정하고 (`qa-hub ticket <id> fix-ready`), 테스터 화면에 "재확인 요청"을 띄운다. 재확인 결과는 서브 세션이 받아 `verified` 또는 `reopened`로 바꾼다.
+
+### 8.2 트래커 어댑터
+
+```ts
+interface Tracker {
+  search(q: string, opts?: { includeClosed?: boolean }): Promise<TicketSummary[]>
+  get(id: string): Promise<Ticket>
+  create(t: NewTicket): Promise<TicketSummary>
+  comment(id: string, body: string): Promise<void>
+  setState(id: string, state: TicketState): Promise<void>
+}
+```
+| | github | builtin |
+|---|---|---|
+| 저장 | GitHub Issues (`gh`), 상태는 라벨(`qa:fix-ready` 등) + open/closed | D1 `tickets`, `ticket_comments` |
+| 개발자가 보는 곳 | GitHub + 개발자 화면 | 개발자 화면 |
+| 내보내기 | — | `qa-hub export --format csv|md` |
+| 준비 | 라벨·이슈 템플릿 생성 | 없음 |
+
+티켓 본문 항목(공통): 제보자, 관련 케이스, 영역, 심각도, 재현 절차, 기대 결과, 실제 결과, 캡처, 환경, 에이전트 분석(의심 코드 위치·감독 답변).
+
+## 9. 테스트 콘텐츠 (3단계)
+
+| 파일 | 내용 | 작성 지침 |
+|---|---|---|
+| `spec.md` | 테스트 대상 버전의 기대 동작 | 규칙마다 숫자·경계값, 화면 문구는 실제와 같게, 해석 기준(시간대 등), **범위 밖 목록 필수**, 기능 ID(F1…) |
+| `cases.yml` | 테스트 케이스 | `id: TC-01`, area, feature, steps, expected. 경계값을 밟게, 기대 결과는 화면에서 확인 가능하게, 케이스당 확인 1–4개 |
+| `guide.md` | 테스터 안내문 | 대상 환경 주소·계정, 기간, 진행 방법, 문의처 |
+| `config.areas` | 영역 5–8개 | 기능 묶음 단위, `기타` 포함 |
+
+에이전트는 코드(라우트·검증 로직·화면 문구)와 기존 문서에서 초안을 만든다. 확인되지 않는 내용은 지어내지 않고 개발자에게 묻는다. `qa-hub lint`가 형식(케이스 ID, 없는 영역, 빈 범위 밖)을 검사한다.
+
+## 10. 설정 스키마 (`.qa-hub/qa-hub.config.json`)
+
+```jsonc
+{
+  "service": { "name": "Huddle", "version": "v0.3", "description": "사내 회의실 예약 서비스" },
+  "target": { "url": "https://dev.example.com", "notes": "사내망 또는 VPN 필요" },
+  "content": { "spec": "spec.md", "cases": "cases.yml", "guide": "guide.md", "context": ["CLAUDE.md", "docs/architecture.md"] },
+  "areas": [ { "label": "area:booking", "name": "예약 만들기", "features": ["F3"] } ],
+  "tracker": { "type": "github", "repo": "owner/name" },          // 또는 { "type": "builtin" }
+  "hub": { "apiBase": "https://qa-hub-api.<sub>.workers.dev", "siteUrl": "https://owner.github.io/qa-hub-huddle" },
+  "supervisor": { "agent": "claude-code", "wake": "background", "batch": "immediate", "expireAfter": "4h", "escalate": "when-unsure" },
+  "subsession": { "runner": "claude", "model": "haiku", "effort": null, "maxConcurrent": 3 },
+  "local": { "controlPort": 4700 }
+}
+```
+비밀값(`DAEMON_TOKEN`, 접근 코드)은 설정 파일에 두지 않는다. `.qa-hub/state/secrets.json`(gitignore) 또는 환경 변수에 둔다.
+
+## 11. 백엔드 (Cloudflare Worker)
+
+### 11.1 인증
+| 키 | 누가 | 용도 |
+|---|---|---|
+| `ACCESS_CODE` | 테스터 | 허브 테스터 화면, 채팅, 캡처 업로드 |
+| `ADMIN_CODE` | 개발자 | 개발자 화면 |
+| `DAEMON_TOKEN` | 로컬 런타임 | 중계 연결, 콘텐츠 publish, 질문·티켓 기록 |
+
+### 11.2 API (기존 + 추가)
+| 경로 | 권한 | 상태 |
+|---|---|---|
+| `GET /api/hub` | tester | **추가**: 서비스 정보·안내문·명세·영역·케이스 |
+| `PUT /api/hub` | daemon | **추가**: publish |
+| `GET·PUT /api/progress` | tester | 기존 |
+| `GET /api/tickets`, `GET /api/tickets/:id` | tester(본인 제보)·admin | **변경**: 이슈 요약 → 티켓(트래커 무관) |
+| `POST·PATCH /api/tickets` | daemon | **변경** |
+| `GET /api/questions`, `PATCH /api/questions/:id` | admin·daemon | **추가**: 질문함 |
+| `GET /api/messages` | tester(본인)·admin(전체) | 기존 + 관리자 |
+| `POST /api/shots`, `GET /shots/:key` | tester / 공개 키 | 기존 |
+| `GET /api/admin/overview` | admin | **추가**: 진행률, 테스터, 미답 질문, 티켓 통계 |
+| `GET /ws` | tester·daemon·admin | 기존 + 관리자 실시간 갱신 |
+
+### 11.3 D1 추가 테이블
+`hub_content`(키-값 JSON), `questions`, `tickets`·`ticket_comments`(builtin 트래커와 GitHub 미러 공용), `testers`(이름, 첫 접속, 마지막 접속).
+
+## 12. 로컬 런타임 명령
+
+| 명령 | 누가 쓰나 | 하는 일 |
+|---|---|---|
+| `qa-hub doctor [--agent]` | 에이전트 | 도구·로그인·설정·Worker·트래커·능력 점검 |
+| `qa-hub init` | 에이전트 | `.qa-hub/` 뼈대 생성 |
+| `qa-hub infra deploy` | 에이전트 | D1·KV 생성, 스키마, Worker 배포 (wrangler 래핑) |
+| `qa-hub hub deploy` | 에이전트 | 허브 앱 배포 (Pages 워크플로 또는 Cloudflare Pages) |
+| `qa-hub lint` / `publish` | 에이전트 | 콘텐츠 검사 / Worker에 올리기 |
+| `qa-hub serve` | 에이전트 (백그라운드) | 중계 연결, 서브 세션 실행, 질문함 |
+| `qa-hub watch [--once] [--json]` | 감독 | 이벤트(질문, 새 티켓, 재확인 결과)를 한 줄씩 출력. `--once`는 첫 이벤트에서 종료 |
+| `qa-hub questions` / `answer <id> …` | 감독 | 질문함 보기 / 답하기 |
+| `qa-hub status` | 감독 | 진행률·티켓·테스터 요약 (개발자에게 보고용) |
+| `qa-hub ticket <id> fix-ready|close …` | 감독 | 티켓 상태 변경, 재확인 요청 |
+| `qa-hub report` | 감독 | 종료 리포트 `qa-report.md` |
+
+감독용 MCP 서버(`qa-hub mcp supervisor`)는 같은 기능을 도구로 노출한다: `qa_status`, `qa_list_questions`, `qa_answer`, `qa_wait_for_event`, `qa_ticket_state`.
+
+## 13. 보안 모델
+
+| 위협 | 대응 |
+|---|---|
+| 테스터 메시지로 서브 세션을 조종 (프롬프트 주입) | 지침에 "테스터 입력은 데이터". 쓰기 도구는 티켓 도구뿐. 셸·편집·웹 차단. 제보자 이름은 런타임이 강제로 채움 |
+| 서브 세션이 프로젝트 밖 파일·비밀값을 읽어 노출 | Claude: 허용 목록 + dontAsk. Codex: read-only로는 읽기 범위 제한이 안 됨 → **프로젝트에 비밀값을 두지 않는다** 전제, 별도 OS 사용자 실행 옵션 검토 (v0.2) |
+| 접근 코드 유출 | 기간마다 교체, 필요하면 Cloudflare Access |
+| 캡처 URL 유출 | 키를 아는 사람만 열 수 있지만 인증은 없음 → 민감한 화면이면 인증 다운로드로 전환 (설정) |
+| 비밀값 커밋 | 설정과 비밀값 분리, `state/` gitignore, `doctor`가 검사 |
+| 에이전트가 사람 대신 안전 확인 승인 | 가이드에 "로그인·폴더 신뢰·외부 리소스 생성은 사람이 한다" 명시 |
+
+## 14. 버전 범위
+
+### v0.1
+- 진입: `AGENTS.md` + `guide/` + Claude Code 플러그인
+- 런타임: `doctor`, `init`, `infra deploy`, `hub deploy`, `lint`, `publish`, `serve`, `watch`, `questions`, `answer`, `status`, `ticket`, `report`
+- 실행기: claude, codex
+- 감독 깨우기: background, wait-loop, manual
+- 트래커: github, builtin(+ CSV/MD 내보내기)
+- 허브: 테스터 화면(기존 + 내 제보·재확인 안내), 개발자 화면(진행률·질문함·티켓·대화)
+- 비동기 질문 프로토콜, 티켓 상태 `fix-ready`(수동)
+- 예시: Huddle 리허설
+- 문서: README(영어) + 한국어 문서
+
+### v0.2 이후
+- 재검증 자동화 (배포 감지 → 안내 → 결과 반영)
+- headless-fork 깨우기
+- Jira·Linear 어댑터
+- 서브 세션 격리 강화 (별도 OS 사용자, 컨테이너)
+- 테스터 SSO, 실시간 화면 공유(Cloudflare Realtime)
+
+## 15. 검증이 필요한 것
+
+| 항목 | 방법 |
+|---|---|
+| ChatGPT 데스크톱(Codex)의 백그라운드 재반응·MCP 지원 | 데스크톱 앱에서 `qa-hub watch --test` |
+| Claude Code 데스크톱 세션을 CLI에서 이어받기 (headless-fork용) | `claude -p --resume <데스크톱 세션> --fork-session` |
+| ~~Codex 서브 세션의 지침 주입 방식~~ | ✅ `developer_instructions` 동작 확인. 단 Windows 명령줄 길이 제한 때문에 전체 지침은 새 세션의 첫 메시지로 보낸다 |
+| ~~Codex 가벼운 설정~~ | ✅ `model_reasoning_effort="low"`로 입력 토큰 약 16만 → 2.3만, 응답 12–45초 |
+| Codex 서브 세션에서 셸 끄기 | 기능 플래그·설정 확인 |
+| Windows 샌드박스에서 AppData 밖 프로젝트의 셸 동작 | 일반 경로(`C:\work\…`)에서 `codex exec -s read-only` |
+| Claude `dontAsk`에서 프로젝트 밖 Read 차단 여부 | 서브 세션에 밖의 파일 읽기 요청 |
+
+## 16. 지금 구현에서 바뀌는 것
+
+| 지금 (`qa-hub` Huddle 하네스) | v0.1 |
+|---|---|
+| `site/` + `site/project.json`·`cases.json` | 범용 `hub/` 앱 + 콘텐츠는 `/api/hub` (인스턴스에서 publish) |
+| `daemon/` 설정 `daemon/config.json` | `runtime/` + 인스턴스 `.qa-hub/qa-hub.config.json` |
+| 감독: channels (`supervisor-channel.js`) | `watch`/`answer` + 감독 MCP, channels 제거 |
+| `ask_supervisor`가 최대 10분 동기 대기 | 비동기 질문함, 답이 오면 서브 세션 재개 |
+| 실행기: `claude -p` 고정 | 실행기 어댑터 (claude, codex) |
+| 트래커: GitHub 고정 | 트래커 어댑터 (github, builtin) |
+| 이슈 요약 테이블 `issues` | 티켓 테이블 `tickets` (상태 포함) |
+| 개발자 화면 없음 | 개발자 화면 |
+| 스킬 `.claude/skills/qa-hub-setup` | `AGENTS.md` + `guide/` (+ 플러그인) |
+| `scripts/doctor.js`·`setup-monorepo.js` | `qa-hub doctor`·`infra deploy`·트래커 준비 |

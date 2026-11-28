@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA hub — developer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <section id="gate" class="gate hidden">
+    <div class="gate-card">
+      <h1>QA hub · developer</h1>
+      <form id="gate-form">
+        <label><span data-i18n="adminCode"></span><input id="gate-code" required type="password" autocomplete="off" /></label>
+        <button type="submit" data-i18n="enter"></button>
+        <p id="gate-error" class="error"></p>
+      </form>
+    </div>
+  </section>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="brand"><strong id="title">QA hub</strong><span class="chip">developer</span></div>
+      <nav>
+        <a href="#questions" class="js-l" data-l="questions"></a>
+        <a href="#tickets" class="js-l" data-l="tickets"></a>
+        <a href="#testers" class="js-l" data-l="testers"></a>
+        <a href="#progress" class="js-l" data-l="progress"></a>
+      </nav>
+      <div class="me"><span id="runtime" class="presence off"></span> <button id="leave" class="link" data-i18n="leave"></button></div>
+    </header>
+
+    <main class="admin">
+      <section class="tiles" id="tiles"></section>
+
+      <section id="questions" class="card">
+        <h2 class="js-l" data-l="questions"></h2>
+        <p class="muted js-l" data-l="questionsHelp"></p>
+        <div id="question-list"></div>
+      </section>
+
+      <section id="tickets" class="card">
+        <h2 class="js-l" data-l="tickets"></h2>
+        <div class="table-wrap"><table id="ticket-table"></table></div>
+      </section>
+
+      <div class="split">
+        <section id="testers" class="card">
+          <h2 class="js-l" data-l="testers"></h2>
+          <ul id="tester-list" class="testers"></ul>
+        </section>
+        <section class="card">
+          <h2><span class="js-l" data-l="conversation"></span> <small id="conv-name" class="muted"></small></h2>
+          <div id="conversation" class="messages conv"></div>
+        </section>
+      </div>
+
+      <section id="progress" class="card">
+        <h2 class="js-l" data-l="progress"></h2>
+        <div class="table-wrap"><table id="progress-table"></table></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="config.js"></script>
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

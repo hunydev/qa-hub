@@ -1,0 +1,14 @@
+# Test cases shown on the hub. Testers mark each one pass / fail / blocked.
+# - id: unique, short (TC-01)          - area: a label from qa-hub.config.json "areas"
+# - feature: spec feature ID           - steps / expected: things a tester can do and see
+# Tips: make testers hit boundaries (limits, back-to-back, empty, very long input); 1–4 checks per case.
+
+- id: TC-01
+  title: <short title>
+  area: area:core
+  feature: F1
+  steps:
+    - <step>
+    - <step>
+  expected:
+    - <what the tester should see>

@@ -1,0 +1,38 @@
+{
+  "language": "en",
+  "service": {
+    "name": "<service name>",
+    "version": "<version under test>",
+    "description": "<one line>"
+  },
+  "target": {
+    "url": "<where testers test: dev server, staging, download link>",
+    "notes": "<access notes: VPN, test accounts, browsers>"
+  },
+  "content": {
+    "spec": "spec.md",
+    "cases": "cases.yml",
+    "guide": "guide.md",
+    "context": ["README.md"]
+  },
+  "areas": [
+    { "label": "area:core", "name": "<main feature>", "features": ["F1"] },
+    { "label": "area:other", "name": "Other" }
+  ],
+  "tracker": { "type": "builtin" },
+  "hub": { "apiBase": "<https://qa-hub-NAME.SUBDOMAIN.workers.dev>" },
+  "supervisor": {
+    "agent": "claude-code",
+    "wake": "background",
+    "batch": "immediate",
+    "expireAfter": "4h",
+    "escalate": "when-unsure"
+  },
+  "subsession": {
+    "runner": "claude",
+    "model": "haiku",
+    "effort": null,
+    "maxConcurrent": 3
+  },
+  "local": { "controlPort": 4700 }
+}

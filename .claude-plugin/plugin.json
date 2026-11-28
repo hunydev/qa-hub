@@ -1,0 +1,17 @@
+{
+  "name": "qa-hub",
+  "version": "0.1.0",
+  "description": "Hand your project to human testers: a hub with guides and test cases, sub-agents that turn tester chat into tickets, and you as the supervisor.",
+  "keywords": [
+    "qa",
+    "testing",
+    "tickets",
+    "github",
+    "cloudflare"
+  ],
+  "license": "MIT",
+  "repository": "https://github.com/hunydev/qa-hub",
+  "author": {
+    "name": "hunydev"
+  }
+}

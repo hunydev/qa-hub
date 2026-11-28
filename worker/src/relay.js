@@ -1,40 +1,40 @@
-// 채팅 중계 Durable Object (인스턴스 하나: "main")
+// Relay Durable Object (single instance "main").
 //
-// 연결은 둘 중 하나다.
-//   tester : GitHub Pages의 테스터 브라우저. 접근 코드 + 이름 + clientId로 인사한다.
-//   daemon : 내 PC의 로컬 데몬. DAEMON_TOKEN으로 인사한다. 항상 하나만 유지한다.
-// 내 PC는 바깥으로 WebSocket 하나만 열면 되므로 포트를 열 필요가 없다.
+// Connections (WebSocket, JSON messages):
+//   tester : hub tester page.  hello{code,name,clientId}
+//   admin  : hub developer page. hello{role:'admin', code}
+//   daemon : the developer PC's local runtime (one at a time). hello{role:'daemon', token}
 //
-// 메시지 (JSON)
-//   tester → : hello{code,name,clientId} | chat{text,shots[]}
-//   → tester : welcome{daemonOnline} | presence{daemonOnline} | reply{text} | status{state,detail}
-//              | echo{text,shots} | changed{what}
-//   daemon → : hello{token} | reply{clientId,name,text} | status{clientId,state,detail}
-//   → daemon : welcome{testers[]} | chat{clientId,name,text,shots[]}
+//   tester → : chat{text,shots[]}
+//   → tester : welcome{daemonOnline} presence{daemonOnline} reply{text,system?} status{state} echo{text,shots} changed{what}
+//   daemon → : reply{clientId,name,text,system?} status{clientId,state}
+//   → daemon : welcome{testers[]} chat{clientId,name,text,shots[]} question_answered{id}
+//   → admin  : welcome{daemonOnline,testers[]} presence{…} live{clientId,name,role,text,shots} status{clientId,state} changed{what}
 import { DurableObject } from 'cloudflare:workers';
-import { safeEqual, now } from './util.js';
-
-const SHOT_KEY = /^[\w-]{10,80}$/;
-const CLIENT_ID = /^[\w-]{8,64}$/;
+import { safeEqual, now, CLIENT_ID, SHOT_KEY } from './util.js';
 
 export class Relay extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    // 연결 유지용 ping은 DO를 깨우지 않고 응답한다.
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === '/status') return Response.json(this.status());
-    if (url.pathname === '/broadcast' && req.method === 'POST') {
-      const msg = await req.json();
-      for (const ws of this.sockets((a) => a.role === 'tester')) this.send(ws, msg);
+    if (url.pathname === '/send' && req.method === 'POST') {
+      // internal: { to: 'testers'|'admins'|'all'|'daemon', msg }
+      const { to, msg } = await req.json();
+      if (to === 'daemon') {
+        const d = this.daemon();
+        if (d) this.send(d, msg);
+      } else {
+        const roles = to === 'all' ? ['tester', 'admin'] : [to === 'admins' ? 'admin' : 'tester'];
+        for (const ws of this.sockets((a) => roles.includes(a.role))) this.send(ws, msg);
+      }
       return Response.json({ ok: true });
     }
-    if (req.headers.get('upgrade') !== 'websocket') {
-      return new Response('expected websocket', { status: 426 });
-    }
+    if (req.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -42,7 +42,7 @@ export class Relay extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // ---------- 도우미 ----------
+  // ---------- helpers ----------
   sockets(filter, exclude) {
     return this.ctx.getWebSockets().filter((ws) => {
       if (ws === exclude) return false;
@@ -53,23 +53,35 @@ export class Relay extends DurableObject {
   daemon(exclude) {
     return this.sockets((a) => a.role === 'daemon', exclude)[0];
   }
+  testersOnline(exclude) {
+    const seen = new Map();
+    for (const ws of this.sockets((a) => a.role === 'tester', exclude)) {
+      const a = ws.deserializeAttachment();
+      seen.set(a.clientId, a.name);
+    }
+    return [...seen].map(([clientId, name]) => ({ clientId, name }));
+  }
   status() {
-    const names = this.sockets((a) => a.role === 'tester').map((ws) => ws.deserializeAttachment().name);
-    return { daemonOnline: Boolean(this.daemon()), testersOnline: [...new Set(names)] };
+    return { daemonOnline: Boolean(this.daemon()), testersOnline: this.testersOnline() };
   }
   send(ws, msg) {
     try {
       ws.send(JSON.stringify(msg));
     } catch {
-      /* 이미 닫힌 소켓 */
+      /* closed */
     }
   }
   toTester(clientId, msg) {
     for (const ws of this.sockets((a) => a.role === 'tester' && a.clientId === clientId)) this.send(ws, msg);
   }
+  toAdmins(msg) {
+    for (const ws of this.sockets((a) => a.role === 'admin')) this.send(ws, msg);
+  }
   broadcastPresence(exclude) {
     const daemonOnline = Boolean(this.daemon(exclude));
-    for (const ws of this.sockets((a) => a.role === 'tester', exclude)) this.send(ws, { type: 'presence', daemonOnline });
+    for (const ws of this.sockets((a) => a.role === 'tester' || a.role === 'admin', exclude)) {
+      this.send(ws, { type: 'presence', daemonOnline, testers: this.testersOnline(exclude) });
+    }
   }
   async log(clientId, tester, role, text, shots) {
     await this.env.DB.prepare(
@@ -79,7 +91,7 @@ export class Relay extends DurableObject {
       .run();
   }
 
-  // ---------- WebSocket 이벤트 (hibernation API) ----------
+  // ---------- WebSocket events (hibernation API) ----------
   async webSocketMessage(ws, raw) {
     let msg;
     try {
@@ -93,19 +105,19 @@ export class Relay extends DurableObject {
     if (att.role === 'daemon') return this.fromDaemon(msg);
   }
 
-  async webSocketClose(ws, code) {
+  async webSocketClose(ws) {
     const att = ws.deserializeAttachment();
-    if (att?.role === 'daemon') this.broadcastPresence(ws);
+    if (att?.role === 'daemon' || att?.role === 'tester') this.broadcastPresence(ws);
     try {
       ws.close(1000, 'bye');
     } catch {
-      /* 이미 닫힘 */
+      /* already closed */
     }
   }
 
   async webSocketError(ws) {
     const att = ws.deserializeAttachment();
-    if (att?.role === 'daemon') this.broadcastPresence(ws);
+    if (att?.role === 'daemon' || att?.role === 'tester') this.broadcastPresence(ws);
   }
 
   async hello(ws, msg) {
@@ -115,8 +127,15 @@ export class Relay extends DurableObject {
       if (!(await safeEqual(msg.token, this.env.DAEMON_TOKEN))) return ws.close(4003, 'bad token');
       for (const old of this.sockets((a) => a.role === 'daemon')) old.close(4000, 'replaced');
       ws.serializeAttachment({ role: 'daemon' });
-      this.send(ws, { type: 'welcome', testers: this.status().testersOnline });
+      this.send(ws, { type: 'welcome', testers: this.testersOnline() });
       this.broadcastPresence();
+      return;
+    }
+
+    if (msg.role === 'admin') {
+      if (!(await safeEqual(msg.code, this.env.ADMIN_CODE))) return ws.close(4003, 'bad admin code');
+      ws.serializeAttachment({ role: 'admin' });
+      this.send(ws, { type: 'welcome', ...this.status() });
       return;
     }
 
@@ -125,7 +144,15 @@ export class Relay extends DurableObject {
     const clientId = String(msg.clientId ?? '');
     if (!name || !CLIENT_ID.test(clientId)) return ws.close(4002, 'name and clientId required');
     ws.serializeAttachment({ role: 'tester', name, clientId });
+    const t = now();
+    await this.env.DB.prepare(
+      `INSERT INTO testers (client_id, name, first_seen, last_seen) VALUES (?, ?, ?, ?)
+       ON CONFLICT (client_id) DO UPDATE SET name = excluded.name, last_seen = excluded.last_seen`,
+    )
+      .bind(clientId, name, t, t)
+      .run();
     this.send(ws, { type: 'welcome', daemonOnline: Boolean(this.daemon()) });
+    this.broadcastPresence();
   }
 
   async fromTester(ws, att, msg) {
@@ -135,16 +162,17 @@ export class Relay extends DurableObject {
     if (!text.trim() && !shots.length) return;
 
     await this.log(att.clientId, att.name, 'tester', text, shots);
-    // 같은 테스터의 다른 탭에도 보여준다
+    await this.env.DB.prepare('UPDATE testers SET last_seen = ? WHERE client_id = ?').bind(now(), att.clientId).run();
     for (const other of this.sockets((a) => a.role === 'tester' && a.clientId === att.clientId, ws)) {
       this.send(other, { type: 'echo', text, shots });
     }
+    this.toAdmins({ type: 'live', clientId: att.clientId, name: att.name, role: 'tester', text, shots });
 
     const daemon = this.daemon();
     if (!daemon) {
-      const text = '지금은 QA 에이전트가 연결되어 있지 않아요. 메시지는 기록해 두었어요.';
-      await this.log(att.clientId, att.name, 'system', text, []);
-      this.toTester(att.clientId, { type: 'reply', text, system: true });
+      const reply = 'The QA agent is offline right now. Your message has been saved.';
+      await this.log(att.clientId, att.name, 'system', reply, []);
+      this.toTester(att.clientId, { type: 'reply', text: reply, system: true });
       return;
     }
     this.send(daemon, { type: 'chat', clientId: att.clientId, name: att.name, text, shots });
@@ -154,10 +182,14 @@ export class Relay extends DurableObject {
     if (!CLIENT_ID.test(String(msg.clientId ?? ''))) return;
     if (msg.type === 'reply') {
       const text = String(msg.text ?? '').slice(0, 20000);
-      await this.log(msg.clientId, String(msg.name ?? ''), 'agent', text, []);
-      this.toTester(msg.clientId, { type: 'reply', text });
+      const role = msg.system ? 'system' : 'agent';
+      await this.log(msg.clientId, String(msg.name ?? ''), role, text, []);
+      this.toTester(msg.clientId, { type: 'reply', text, system: Boolean(msg.system) });
+      this.toAdmins({ type: 'live', clientId: msg.clientId, name: msg.name ?? '', role, text, shots: [] });
     } else if (msg.type === 'status') {
-      this.toTester(msg.clientId, { type: 'status', state: msg.state, detail: msg.detail ?? '' });
+      const m = { type: 'status', clientId: msg.clientId, state: msg.state, detail: msg.detail ?? '' };
+      this.toTester(msg.clientId, m);
+      this.toAdmins(m);
     }
   }
 }

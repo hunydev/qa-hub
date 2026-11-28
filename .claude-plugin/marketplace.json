@@ -1,0 +1,11 @@
+{
+  "name": "qa-hub",
+  "owner": { "name": "hunydev" },
+  "plugins": [
+    {
+      "name": "qa-hub",
+      "source": "./",
+      "description": "Run human QA with your coding agent as the supervisor."
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# qa-hub local state: secrets, sessions, captures, generated files
+state/
+tickets.csv
