@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA hub</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <section id="gate" class="gate hidden">
+    <div class="gate-card">
+      <h1 class="js-title">QA hub</h1>
+      <p class="muted" data-i18n="nameNote"></p>
+      <form id="gate-form">
+        <label><span data-i18n="name"></span><input id="gate-name" required maxlength="30" data-i18n-ph="namePh" /></label>
+        <label><span data-i18n="code"></span><input id="gate-code" required type="password" autocomplete="off" data-i18n-ph="codePh" /></label>
+        <button type="submit" data-i18n="enter"></button>
+        <p id="gate-error" class="error"></p>
+      </form>
+    </div>
+  </section>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="brand"><strong class="js-title">QA hub</strong><span class="chip" id="version"></span></div>
+      <nav>
+        <a href="#guide" data-i18n="guide"></a>
+        <a href="#cases" data-i18n="cases"></a>
+        <a href="#mine" data-i18n="mine"></a>
+        <a href="#team" data-i18n="team"></a>
+        <a href="#tickets" data-i18n="tickets"></a>
+        <a href="#spec" data-i18n="spec"></a>
+      </nav>
+      <div class="me"><span id="me-name"></span> <button id="leave" class="link" data-i18n="leave"></button></div>
+    </header>
+
+    <div class="layout">
+      <main>
+        <p id="not-published" class="card hidden" data-i18n="notPublished"></p>
+        <section id="guide" class="card">
+          <div class="target"><span data-i18n="target"></span>: <a id="target-link" target="_blank" rel="noopener"></a> <span id="target-notes" class="muted"></span></div>
+          <div id="guide-body" class="prose"></div>
+        </section>
+
+        <section id="cases" class="card">
+          <h2><span data-i18n="cases"></span> <small id="my-progress" class="muted"></small></h2>
+          <div id="case-list"></div>
+        </section>
+
+        <section id="mine" class="card">
+          <h2 data-i18n="mine"></h2>
+          <ul id="my-tickets" class="tickets"></ul>
+        </section>
+
+        <section id="team" class="card">
+          <h2><span data-i18n="team"></span> <small id="online" class="muted"></small></h2>
+          <div class="table-wrap"><table id="team-table"></table></div>
+        </section>
+
+        <section id="tickets" class="card">
+          <h2 data-i18n="tickets"></h2>
+          <ul id="all-tickets" class="tickets"></ul>
+        </section>
+
+        <section id="spec" class="card">
+          <details><summary><h2 data-i18n="spec"></h2></summary><div id="spec-body" class="prose"></div></details>
+        </section>
+      </main>
+
+      <aside class="chat">
+        <div class="chat-head">
+          <div><strong data-i18n="agent"></strong> <span id="presence" class="presence off"></span></div>
+          <span id="agent-status" class="muted"></span>
+        </div>
+        <div id="messages" class="messages"></div>
+        <div class="capture-bar">
+          <button id="share-btn" class="ghost" data-i18n="share"></button>
+          <button id="snap-btn" class="ghost hidden" data-i18n="snap"></button>
+          <span id="share-state" class="muted"></span>
+        </div>
+        <div id="attachments" class="attachments"></div>
+        <form id="chat-form" class="chat-form">
+          <textarea id="chat-input" rows="3" data-i18n-ph="chatPh"></textarea>
+          <button type="submit" id="send-btn" data-i18n="send"></button>
+        </form>
+      </aside>
+    </div>
+  </div>
+
+  <video id="share-video" muted playsinline class="hidden"></video>
+  <script src="config.js"></script>
+  <script type="module" src="tester.js"></script>
+</body>
+</html>

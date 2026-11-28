@@ -1,0 +1,84 @@
+{
+  "language": "ko",
+  "service": {
+    "name": "Huddle",
+    "version": "v0.3",
+    "description": "사내 회의실 예약 서비스"
+  },
+  "target": {
+    "url": "http://localhost:4000",
+    "notes": "리허설용: 개발자 PC에서 npm run dev"
+  },
+  "content": {
+    "spec": "spec.md",
+    "cases": "cases.yml",
+    "guide": "guide.md",
+    "context": [
+      "CLAUDE.md",
+      "docs/architecture.md"
+    ]
+  },
+  "areas": [
+    {
+      "label": "area:login",
+      "name": "로그인",
+      "features": [
+        "F1"
+      ]
+    },
+    {
+      "label": "area:rooms",
+      "name": "회의실 목록",
+      "features": [
+        "F2"
+      ]
+    },
+    {
+      "label": "area:booking",
+      "name": "예약 만들기",
+      "features": [
+        "F3"
+      ]
+    },
+    {
+      "label": "area:today",
+      "name": "오늘의 예약 현황",
+      "features": [
+        "F4"
+      ]
+    },
+    {
+      "label": "area:my-bookings",
+      "name": "내 예약 / 취소",
+      "features": [
+        "F5"
+      ]
+    },
+    {
+      "label": "area:other",
+      "name": "기타"
+    }
+  ],
+  "tracker": {
+    "type": "builtin"
+  },
+  "hub": {
+    "apiBase": "<https://qa-hub-huddle.SUBDOMAIN.workers.dev>"
+  },
+  "supervisor": {
+    "agent": "claude-code",
+    "wake": "background",
+    "batch": "immediate",
+    "expireAfter": "4h",
+    "escalate": "when-unsure"
+  },
+  "subsession": {
+    "runner": "claude",
+    "model": "haiku",
+    "effort": null,
+    "maxConcurrent": 3
+  },
+  "local": {
+    "controlPort": 4700
+  }
+}

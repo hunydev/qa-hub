@@ -1,0 +1,329 @@
+#!/usr/bin/env node
+// qa-hub — local runtime CLI. Run from inside a project that has .qa-hub/ (or pass --instance <dir>).
+import { existsSync } from 'node:fs';
+import { cp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
+import { join, relative, resolve, dirname } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { HARNESS, parseArgs, run, duration } from './lib/util.js';
+import { loadInstance, CONFIG_FILE } from './lib/instance.js';
+import { hubApi } from './lib/api.js';
+import { controlClient } from './lib/control.js';
+import { loadContent, lintContent } from './lib/content.js';
+import { waitForEvents, describe } from './lib/watch.js';
+import { summarize, reportMarkdown, ticketsCsv } from './lib/report.js';
+
+const args = parseArgs(process.argv.slice(2));
+const [cmd, ...rest] = args._;
+const out = (s) => process.stdout.write(s + '\n');
+const die = (s) => {
+  console.error(`qa-hub: ${s}`);
+  process.exit(1);
+};
+const inst = () => loadInstance(args.instance);
+
+const HELP = `qa-hub — let your coding agent run human QA
+
+Setup
+  init [--name N] [--language ko|en] [--tracker github|builtin] [--repo owner/name] [--runner claude|codex] [--agent claude-code|codex]
+  doctor                         check tools, logins, config, content, Worker, tracker
+  infra secrets [--rotate]       create access/admin/daemon secrets (state/secrets.json, state/worker-secrets.json)
+  infra config --d1 ID --kv ID [--name qa-hub-x] [--origins url,url] [--assets]
+                                 write state/worker/wrangler.jsonc for this instance
+  infra commands                 print the wrangler commands to run
+  hub build [--out DIR]          build the hub site with this instance's apiBase
+  hub pages --repo owner/name    publish the hub site to a GitHub Pages repo
+  tracker setup [--dry-run]      GitHub labels + issue template (github tracker)
+  lint                           check spec / cases / guide
+  publish                        upload hub content (guide, spec, areas, cases) to the Worker
+
+Running QA
+  serve                          local runtime: relay + sub-sessions + question box (keep it running)
+  watch [--once] [--batch 15m] [--timeout 10m] [--kinds question,ticket_created] [--json]
+                                 print events for the supervisor (one line each). --once exits after the first event (batch)
+  questions                      open questions from sub-sessions
+  answer ID --decision bug|intended|undecided --note "..." [--tester-message "..."] [--by human]
+  status                         overview for the developer
+  ticket KEY STATE [--note "..."]   STATE: fix-ready | closed | open | reopened  (fix-ready asks the reporter to re-verify)
+  report [--out FILE]            end-of-QA report (markdown)
+  export [--format csv|md]       export tickets
+
+Agent integration
+  mcp supervisor                 MCP server with qa_wait_for_event, qa_answer, qa_status, …
+`;
+
+async function main() {
+  switch (cmd) {
+    case undefined:
+    case 'help':
+      return out(HELP);
+    case 'version':
+      return out(JSON.parse(await readFile(join(HARNESS, 'package.json'), 'utf8')).version);
+    case 'init':
+      return init();
+    case 'doctor':
+      return (await import('./doctor.js')).doctor(args);
+    case 'lint': {
+      const i = await inst();
+      const r = lintContent(await loadContent(i));
+      r.errors.forEach((e) => out(`error: ${e}`));
+      r.warnings.forEach((w) => out(`warning: ${w}`));
+      out(r.errors.length ? `${r.errors.length} error(s)` : 'ok');
+      process.exit(r.errors.length ? 1 : 0);
+    }
+    case 'publish': {
+      const i = await inst();
+      const content = await loadContent(i);
+      const r = lintContent(content);
+      r.warnings.forEach((w) => out(`warning: ${w}`));
+      if (r.errors.length) die(`fix lint errors first:\n  ${r.errors.join('\n  ')}`);
+      await hubApi(i).put('/api/hub', { ...content, publishedAt: new Date().toISOString() });
+      return out(`published: ${content.cases.length} cases, ${content.areas.length} areas, spec ${content.spec.length} chars`);
+    }
+    case 'infra':
+      return infra(rest[0]);
+    case 'hub':
+      return hub(rest[0]);
+    case 'tracker': {
+      if (rest[0] !== 'setup') die('usage: qa-hub tracker setup [--dry-run]');
+      const i = await inst();
+      const { createTracker } = await import('./trackers/index.js');
+      const t = createTracker(i, { post: async () => ({}), patch: async () => ({}), get: async () => ({}) });
+      for (const line of await t.setup({ dryRun: Boolean(args['dry-run']) })) out(line);
+      return;
+    }
+    case 'serve':
+      return (await import('./serve.js')).serve(await inst());
+    case 'watch':
+      return watch();
+    case 'questions': {
+      const list = await (await controlClient(await inst())).get('/questions');
+      return out(list.length ? list.map((q) => describe({ kind: 'question', ...q })).join('\n\n') : 'no open questions');
+    }
+    case 'answer': {
+      const id = rest[0];
+      if (!id || !['bug', 'intended', 'undecided'].includes(args.decision)) die('usage: qa-hub answer ID --decision bug|intended|undecided --note "..."');
+      const ctl = await controlClient(await inst());
+      await ctl.post('/questions/answer', {
+        id, decision: args.decision, note: args.note ?? '', testerMessage: args['tester-message'], decidedBy: args.by === 'human' ? 'human' : 'agent',
+      });
+      return out(`answered ${id} (${args.decision}); the sub-session is resuming with the tester`);
+    }
+    case 'status': {
+      const i = await inst();
+      const o = await overview(i);
+      return out(summarize(o));
+    }
+    case 'ticket': {
+      const [key, state] = rest;
+      if (!key || !['fix-ready', 'closed', 'open', 'reopened'].includes(state)) die('usage: qa-hub ticket KEY fix-ready|closed|open|reopened [--note "..."]');
+      const ctl = await controlClient(await inst());
+      await ctl.post('/tickets/state', { key, state, note: args.note });
+      return out(`${key} → ${state}${state === 'fix-ready' ? ' (the reporter will be asked to re-verify)' : ''}`);
+    }
+    case 'report': {
+      const i = await inst();
+      const md = reportMarkdown(await overview(i), await loadContent(i));
+      const file = resolve(args.out ?? join(i.dir, 'qa-report.md'));
+      await writeFile(file, md);
+      return out(`report written: ${file}`);
+    }
+    case 'export': {
+      const i = await inst();
+      const o = await overview(i);
+      const fmt = args.format ?? 'csv';
+      const file = join(i.dir, `tickets.${fmt === 'md' ? 'md' : 'csv'}`);
+      await writeFile(file, fmt === 'md' ? reportMarkdown(o, await loadContent(i)) : ticketsCsv(o.tickets));
+      return out(`exported ${o.tickets.length} tickets: ${file}`);
+    }
+    case 'mcp':
+      if (rest[0] !== 'supervisor') die('usage: qa-hub mcp supervisor');
+      return (await import('./mcp/supervisor.js')).supervisorMcp(await inst());
+    default:
+      die(`unknown command "${cmd}". Run "qa-hub help".`);
+  }
+}
+
+async function overview(i) {
+  try {
+    return await (await controlClient(i)).get('/overview');
+  } catch {
+    return hubApi(i).get('/api/admin/overview'); // serve not running: ask the Worker directly
+  }
+}
+
+// ---------------- init ----------------
+async function init() {
+  const dir = resolve(args.instance ?? '.qa-hub');
+  if (existsSync(join(dir, CONFIG_FILE))) die(`${dir} already has ${CONFIG_FILE}`);
+  await mkdir(dir, { recursive: true });
+  await cp(join(HARNESS, 'templates', 'instance'), dir, { recursive: true, force: false });
+  const file = join(dir, CONFIG_FILE);
+  const cfg = JSON.parse(await readFile(file, 'utf8'));
+  if (args.name) cfg.service.name = args.name;
+  if (args.language) cfg.language = args.language;
+  if (args.tracker) cfg.tracker = args.tracker === 'github' ? { type: 'github', repo: args.repo ?? '<owner/name>' } : { type: 'builtin' };
+  if (args.runner) cfg.subsession.runner = args.runner;
+  if (args.agent) {
+    cfg.supervisor.agent = args.agent;
+    cfg.supervisor.wake = args.agent === 'claude-code' ? 'background' : 'wait-loop';
+  }
+  await writeFile(file, JSON.stringify(cfg, null, 2) + '\n');
+  out(`created ${relative(process.cwd(), dir) || dir}/ — next: fill spec.md, cases.yml, guide.md and ${CONFIG_FILE}, then "qa-hub doctor"`);
+}
+
+// ---------------- infra ----------------
+async function infra(sub) {
+  const i = await inst();
+  const slug = (i.config.service?.name ?? 'service').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'service';
+  const name = args.name ?? i.config.hub?.workerName ?? `qa-hub-${slug}`;
+  const workerDir = i.state('worker');
+
+  if (sub === 'secrets') {
+    const gen = (n) => randomBytes(n).toString('hex');
+    const s = { ...i.secrets };
+    if (args.rotate || !s.accessCode) s.accessCode = `${slug.slice(0, 12)}-${gen(3)}`;
+    if (args.rotate || !s.adminCode) s.adminCode = `admin-${gen(6)}`;
+    if (args.rotate || !s.daemonToken) s.daemonToken = gen(24);
+    await i.saveSecrets(s);
+    await mkdir(workerDir, { recursive: true });
+    const bulk = join(workerDir, 'secrets.json');
+    await writeFile(bulk, JSON.stringify({ ACCESS_CODE: s.accessCode, ADMIN_CODE: s.adminCode, DAEMON_TOKEN: s.daemonToken }));
+    out(`secrets saved in ${i.state('secrets.json')} (gitignored)`);
+    out(`upload with: wrangler secret bulk "${bulk}" --config "${join(workerDir, 'wrangler.jsonc')}"`);
+    out('share the ACCESS code with testers and keep the ADMIN code for the developer view (both are in secrets.json).');
+    return;
+  }
+
+  if (sub === 'config') {
+    if (!args.d1 || !args.kv) die('usage: qa-hub infra config --d1 <database_id> --kv <namespace_id> [--origins https://owner.github.io] [--assets]');
+    await mkdir(workerDir, { recursive: true });
+    const rel = (p) => relative(workerDir, p).replace(/\\/g, '/');
+    const origins = String(args.origins ?? i.config.hub?.siteOrigin ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const conf = {
+      name,
+      main: rel(join(HARNESS, 'worker', 'src', 'index.js')),
+      compatibility_date: '2025-11-01',
+      observability: { enabled: true },
+      durable_objects: { bindings: [{ name: 'RELAY', class_name: 'Relay' }] },
+      migrations: [{ tag: 'v1', new_sqlite_classes: ['Relay'] }],
+      d1_databases: [{ binding: 'DB', database_name: name, database_id: args.d1 }],
+      kv_namespaces: [{ binding: 'SHOTS', id: args.kv }],
+      vars: { ALLOWED_ORIGINS: [...origins, 'http://localhost:5500'].join(',') },
+      ...(args.assets ? { assets: { directory: rel(join(workerDir, '..', 'hub-dist')), binding: 'ASSETS', run_worker_first: ['/api/*', '/ws', '/shots/*'] } } : {}),
+    };
+    await writeFile(join(workerDir, 'wrangler.jsonc'), JSON.stringify(conf, null, 2));
+    i.config.hub = { ...(i.config.hub ?? {}), workerName: name, ...(args.assets ? { mode: 'worker-assets' } : {}) };
+    await writeFile(join(i.dir, CONFIG_FILE), JSON.stringify(i.config, null, 2) + '\n');
+    out(`wrote ${join(workerDir, 'wrangler.jsonc')}`);
+    if (args.assets) out('assets mode: run "qa-hub hub build" before deploying; the hub will be served at the Worker URL.');
+    return;
+  }
+
+  if (sub === 'commands') {
+    const conf = join(workerDir, 'wrangler.jsonc');
+    const schema = join(HARNESS, 'worker', 'schema.sql');
+    out(`# run in a shell where wrangler works (Windows ARM64: use WSL and /mnt/c/... paths)
+wrangler login
+wrangler d1 create ${name}
+wrangler kv namespace create ${name}-shots
+qa-hub infra config --d1 <database_id> --kv <namespace_id> --origins <hub site origin, e.g. https://OWNER.github.io>
+qa-hub infra secrets
+wrangler d1 execute ${name} --remote --file "${schema}" --config "${conf}"
+wrangler secret bulk "${join(workerDir, 'secrets.json')}" --config "${conf}"
+wrangler deploy --config "${conf}"
+# then set hub.apiBase in ${CONFIG_FILE} to the https://${name}.<subdomain>.workers.dev URL`);
+    return;
+  }
+  die('usage: qa-hub infra secrets | config | commands');
+}
+
+// ---------------- hub site ----------------
+async function hub(sub) {
+  const i = await inst();
+  const apiBase = i.config.hub?.apiBase ?? '';
+  const outDir = resolve(args.out ?? i.state('hub-dist'));
+
+  async function build() {
+    await mkdir(outDir, { recursive: true });
+    for (const f of await readdir(join(HARNESS, 'hub'))) await cp(join(HARNESS, 'hub', f), join(outDir, f), { recursive: true });
+    const sameOrigin = i.config.hub?.mode === 'worker-assets';
+    await writeFile(join(outDir, 'config.js'), `window.QA_CONFIG = ${JSON.stringify({ apiBase: sameOrigin ? '' : apiBase })};\n`);
+    return outDir;
+  }
+
+  if (sub === 'build') {
+    await build();
+    return out(`hub built: ${outDir}`);
+  }
+
+  if (sub === 'pages') {
+    const repo = args.repo ?? i.config.hub?.pagesRepo;
+    if (!repo) die('usage: qa-hub hub pages --repo owner/name');
+    if (!apiBase || apiBase.includes('<')) die('set hub.apiBase first');
+    await build();
+    await mkdir(join(outDir, '.github', 'workflows'), { recursive: true });
+    await writeFile(join(outDir, '.github', 'workflows', 'pages.yml'), PAGES_WORKFLOW);
+    await writeFile(join(outDir, 'README.md'), `# QA hub\n\nGenerated by qa-hub. Do not edit by hand — run \`qa-hub hub pages\` again.\n`);
+    const exists = await run('gh', ['repo', 'view', repo, '--json', 'name']).then(() => true, () => false);
+    if (!exists) {
+      await run('gh', ['repo', 'create', repo, args.private ? '--private' : '--public', '--description', 'QA hub (generated by qa-hub)']);
+      out(`created ${repo}`);
+    }
+    const git = (...a) => run('git', a, { cwd: outDir });
+    if (!existsSync(join(outDir, '.git'))) {
+      await git('init', '-b', 'main');
+      await git('remote', 'add', 'origin', `https://github.com/${repo}.git`);
+    }
+    await git('add', '-A');
+    await git('commit', '-m', 'Update QA hub').catch(() => {});
+    await git('push', '-u', 'origin', 'main', '--force');
+    await run('gh', ['api', '-X', 'POST', `repos/${repo}/pages`, '-f', 'build_type=workflow']).catch(() => {});
+    const [owner, rname] = repo.split('/');
+    const url = `https://${owner.toLowerCase()}.github.io/${rname}/`;
+    i.config.hub = { ...(i.config.hub ?? {}), pagesRepo: repo, siteUrl: url, siteOrigin: `https://${owner.toLowerCase()}.github.io` };
+    await writeFile(join(i.dir, CONFIG_FILE), JSON.stringify(i.config, null, 2) + '\n');
+    out(`pushed to ${repo}. Pages: ${url} (first deploy takes ~1 minute)`);
+    out(`make sure ALLOWED_ORIGINS includes https://${owner.toLowerCase()}.github.io (qa-hub infra config --origins ...) and redeploy the Worker`);
+    return;
+  }
+  die('usage: qa-hub hub build | pages --repo owner/name');
+}
+
+const PAGES_WORKFLOW = `name: Deploy QA hub
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "\${{ steps.d.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: . }
+      - id: d
+        uses: actions/deploy-pages@v4
+`;
+
+// ---------------- watch ----------------
+async function watch() {
+  const i = await inst();
+  const ctl = await controlClient(i);
+  const batch = i.config.supervisor?.batch;
+  const batchMs = args.batch ? duration(args.batch, 0) : batch && batch !== 'immediate' ? duration(batch, 0) : 0;
+  const kinds = args.kinds ? String(args.kinds).split(',') : undefined;
+  const print = (e) => out(args.json ? JSON.stringify(e) : `[qa-hub] ${describe(e)}`);
+  const got = await waitForEvents(ctl, i.state('watch-cursor.json'), {
+    once: Boolean(args.once),
+    batchMs,
+    timeoutMs: args.timeout ? duration(args.timeout, 0) : undefined,
+    kinds,
+    onEvent: print,
+  });
+  if (args.once && !got.length) out('[qa-hub] no events (timeout)');
+}
+
+main().catch((e) => die(e.message));
