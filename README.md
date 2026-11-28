@@ -29,12 +29,12 @@ qa-hub is a harness your agent reads and follows to:
 
 Tell your agent, in your project:
 
-> Read https://github.com/OWNER/qa-hub/blob/main/AGENTS.md and set up QA for this project.
+> Read https://github.com/hunydev/qa-hub/blob/main/AGENTS.md and set up QA for this project.
 
 It clones the harness, asks you a few questions, and walks through [`guide/`](guide/). You do the logins
 (Cloudflare, GitHub, the agent CLI) and approve what gets created.
 
-Claude Code users can also install it as a plugin: `/plugin marketplace add OWNER/qa-hub` → `/plugin install qa-hub`.
+Claude Code users can also install it as a plugin: `/plugin marketplace add hunydev/qa-hub` → `/plugin install qa-hub`.
 
 ## Supported agents
 

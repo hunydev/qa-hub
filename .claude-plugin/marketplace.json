@@ -1,6 +1,6 @@
 {
   "name": "qa-hub",
-  "owner": { "name": "qa-hub" },
+  "owner": { "name": "hunydev" },
   "plugins": [
     {
       "name": "qa-hub",

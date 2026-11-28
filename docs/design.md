@@ -201,7 +201,7 @@ interface Runner {
 - **`AGENTS.md`**: 모든 에이전트가 읽는 진입 문서. 역할, 단계, 가이드 위치, 사람에게 맡길 것을 적는다.
 - **`CLAUDE.md`**: `AGENTS.md`를 보라는 한 줄과 Claude 전용 팁.
 - **Claude Code 플러그인** (선택): `guide/`를 스킬로 노출한다.
-- 개발자는 에이전트에게 이렇게만 말하면 된다: "github.com/<owner>/qa-hub 의 AGENTS.md를 읽고 테스트 준비해 줘"
+- 개발자는 에이전트에게 이렇게만 말하면 된다: "github.com/hunydev/qa-hub 의 AGENTS.md를 읽고 테스트 준비해 줘"
 
 ## 7. 질문 프로토콜 (비동기)
 

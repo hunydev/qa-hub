@@ -15,7 +15,7 @@ qa-hub는 개발 에이전트가 읽고 따라 하는 하네스입니다. 에이
 
 프로젝트에서 에이전트에게 이렇게 말하면 됩니다.
 
-> https://github.com/OWNER/qa-hub/blob/main/AGENTS.md 를 읽고 이 프로젝트 QA 준비해 줘.
+> https://github.com/hunydev/qa-hub/blob/main/AGENTS.md 를 읽고 이 프로젝트 QA 준비해 줘.
 
 그러면 에이전트가 하네스를 받고, 몇 가지를 묻고, [`guide/`](guide/) 순서대로 진행합니다. 사람은 두 가지만 하면 됩니다.
 - 로그인: Cloudflare, GitHub, 에이전트 CLI

@@ -6,7 +6,7 @@ Goal: know your environment, create the instance (`<project>/.qa-hub/`), and cho
 
 If you do not have it yet, clone it next to (not inside) the project and install:
 ```bash
-git clone https://github.com/<owner>/qa-hub ~/qa-hub   # any location
+git clone https://github.com/hunydev/qa-hub ~/qa-hub   # any location
 cd ~/qa-hub && npm install
 ```
 `npm link` makes `qa-hub` available everywhere; otherwise use `node ~/qa-hub/runtime/cli.js`.

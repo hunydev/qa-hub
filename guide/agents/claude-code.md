@@ -16,5 +16,5 @@
 - Typical reply time: 8–25 s.
 
 ## Plugin
-This repository is also a Claude Code plugin (`.claude-plugin/`). With `/plugin marketplace add <owner>/qa-hub` and
+This repository is also a Claude Code plugin (`.claude-plugin/`). With `/plugin marketplace add hunydev/qa-hub` and
 `/plugin install qa-hub`, the `qa-hub` skill points you to `AGENTS.md`. You still need the cloned harness for the runtime.
