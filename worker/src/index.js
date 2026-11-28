@@ -20,7 +20,7 @@
 //   PATCH /api/questions/:id              { status, decision, note, testerMessage, decidedBy } daemon|admin
 //   GET  /api/messages?clientId=          chat history (testers: their own)                  tester+
 //   GET  /api/admin/overview              dashboard data                                      daemon|admin
-//   POST /api/shots                       upload a tab capture (body = image)                 tester+
+//   POST /api/shots                       upload a chat image (body = image)                  tester+
 //   GET  /shots/:key                      capture image (unguessable key)
 //   GET  /ws                              WebSocket → Relay
 import { Relay } from './relay.js';

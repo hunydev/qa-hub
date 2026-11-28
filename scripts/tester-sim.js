@@ -1,4 +1,4 @@
-// Play a tester without a browser: upload captures, send a chat message, print statuses and the reply.
+// Play a tester without a browser: upload images, send a chat message, print statuses and the reply.
 //   node scripts/tester-sim.js --api <apiBase> --code <ACCESS_CODE> --name 김테스터 --client sim-kim-0001 "message" [--image shot.jpg] [--wait-next]
 // --wait-next keeps listening after the first reply (e.g. for a follow-up after a supervisor answer).
 import { readFile } from 'node:fs/promises';
@@ -16,7 +16,7 @@ for (const img of [].concat(a.image ?? [])) {
   const r = await res.json();
   if (!res.ok) throw new Error(r.error);
   shots.push(r.key);
-  console.log('capture uploaded:', r.url);
+  console.log('image uploaded:', r.url);
 }
 
 const ws = new WebSocket(a.api.replace(/^http/, 'ws') + '/ws');

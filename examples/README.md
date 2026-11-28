@@ -23,7 +23,8 @@ The answer key is [`huddle-answers.md`](huddle-answers.md) — keep it outside t
 | A vague report ("booking does not work") | follow-up questions |
 | TC-04 back-to-back booking rejected | ticket, agent analysis points to `time.js` `overlaps` |
 | The same bug from another tester, worded differently | comment on the existing ticket, ticket ID given |
-| A capture of the timeline with no text | the 9-hour shift is recognized from the image, ticket with the capture |
+| A screenshot of the timeline pasted with no text | the 9-hour shift is recognized from the image, ticket with the image |
+| "All my bookings are gone" | answered from `knowledge/faq.md` (in-memory server restarted), no ticket |
 | "Weekend bookings are possible" (not in the spec) | `QUESTION` event → `qa-hub answer … --decision undecided` → `needs-spec` ticket, tester told |
 | `qa-hub ticket <KEY> fix-ready` | the reporter is asked to re-check; "it works now" → `verified` |
 | Both runners | `subsession.runner: "claude"` (haiku) and `"codex"` (`effort: "low"`) |

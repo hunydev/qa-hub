@@ -13,6 +13,7 @@
     "spec": "spec.md",
     "cases": "cases.yml",
     "guide": "guide.md",
+    "knowledge": "knowledge",
     "context": [
       "CLAUDE.md",
       "docs/architecture.md"

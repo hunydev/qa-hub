@@ -38,7 +38,7 @@ export function codexRunner(opts) {
         ...input.images.flatMap((p) => ['-i', p])];
 
       let message = input.message;
-      if (input.images.length) message += `\n\n(${input.images.length} capture(s) attached to this message.)`;
+      if (input.images.length) message += `\n\n(${input.images.length} image(s) attached to this message.)`;
       if (!input.sessionId) {
         const instructions = await readFile(input.systemPromptFile, 'utf8');
         message = `<qa-intake-instructions>\n${instructions}\n</qa-intake-instructions>\n\n${message}`;
