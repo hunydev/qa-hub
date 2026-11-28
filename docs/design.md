@@ -1,8 +1,11 @@
 # qa-hub 설계 문서 (v0.1)
 
-> 상태: 초안 · 2026-11-28
+> 상태: v0.1 구현 완료 · 2026-11-28
 > 근거: Huddle 데모 구현과 실측(Claude Code CLI·데스크톱, Codex CLI 0.169)
-> 이 문서는 현재 `qa-hub` 저장소(Huddle 하네스)를 공개용 하네스로 다시 짜기 위한 설계다.
+>
+> **구현 확인 (Huddle 리허설)**: 제보 → 티켓(builtin), 비동기 질문 → 감독(Claude Code 데스크톱, background 깨우기) → 서브 세션 재개 → needs-spec,
+> 재검증(fix-ready → 테스터 확인 → verified), Codex 실행기(이미지·세션 이어가기·MCP), 테스터 화면·개발자 화면.
+> 아직 실측하지 않은 것: GitHub 트래커 v0.1 경로, `hub pages`, ChatGPT 데스크톱, wait-loop 모드의 Codex 감독.
 
 ---
 
@@ -388,9 +391,9 @@ interface Tracker {
 |---|---|
 | ChatGPT 데스크톱(Codex)의 백그라운드 재반응·MCP 지원 | 데스크톱 앱에서 `qa-hub watch --test` |
 | Claude Code 데스크톱 세션을 CLI에서 이어받기 (headless-fork용) | `claude -p --resume <데스크톱 세션> --fork-session` |
-| Codex 서브 세션의 지침 주입 방식 (`developer_instructions` 등) | `codex exec -c …` 시험 |
+| ~~Codex 서브 세션의 지침 주입 방식~~ | ✅ `developer_instructions` 동작 확인. 단 Windows 명령줄 길이 제한 때문에 전체 지침은 새 세션의 첫 메시지로 보낸다 |
+| ~~Codex 가벼운 설정~~ | ✅ `model_reasoning_effort="low"`로 입력 토큰 약 16만 → 2.3만, 응답 12–45초 |
 | Codex 서브 세션에서 셸 끄기 | 기능 플래그·설정 확인 |
-| Codex 가벼운 모델 이름·속도 | `-m` 후보로 응답 시간·토큰 측정 |
 | Windows 샌드박스에서 AppData 밖 프로젝트의 셸 동작 | 일반 경로(`C:\work\…`)에서 `codex exec -s read-only` |
 | Claude `dontAsk`에서 프로젝트 밖 Read 차단 여부 | 서브 세션에 밖의 파일 읽기 요청 |
 
