@@ -20,6 +20,24 @@ const fail = (t) => ({ content: [{ type: 'text', text: t }], isError: true });
 
 const TOOLS = [
   {
+    name: 'search_knowledge',
+    description:
+      'Search the QA knowledge base: spec, test cases, guide, FAQ, known issues, code map, and past supervisor decisions. ' +
+      'Call this FIRST for every new report or question — it is faster than reading code and may already have the answer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Keywords from the report: feature, screen, symptom, UI text, error message' },
+        sources: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional filter: spec, case, guide, faq, known-issues, codemap, decisions, area, context',
+        },
+      },
+      required: ['query'],
+    },
+  },
+  {
     name: 'search_tickets',
     description: 'Search existing QA tickets. ALWAYS search (2–3 keyword variants) before creating a ticket to avoid duplicates.',
     inputSchema: {
@@ -53,7 +71,7 @@ const TOOLS = [
         expected: { type: 'string', description: 'Expected result, citing the spec' },
         actual: { type: 'string' },
         environment: { type: 'string' },
-        screenshot_urls: { type: 'array', items: { type: 'string' }, description: 'Capture URLs from the tester message' },
+        screenshot_urls: { type: 'array', items: { type: 'string' }, description: 'Image URLs from the tester message' },
         agent_notes: { type: 'string', description: 'Suspected code location (file:line), likely cause, supervisor answer summary' },
         needs_spec: { type: 'boolean', description: 'true if the spec does not cover this and the supervisor said "undecided" or did not answer' },
       },
@@ -83,6 +101,7 @@ const TOOLS = [
       properties: {
         question: { type: 'string', description: 'One or two sentences: is this intended? should it be blocked?' },
         context: { type: 'string', description: 'Report summary, what you checked in the spec, what you found in code (file:line)' },
+        force: { type: 'boolean', description: 'Send even though similar past decisions were found (they did not answer this case)' },
       },
       required: ['question', 'context'],
     },
@@ -103,6 +122,11 @@ const TOOLS = [
 ];
 
 const handlers = {
+  async search_knowledge(a) {
+    const hits = await ctl.post('/knowledge/search', a);
+    if (!hits.length) return text(`Nothing in the knowledge base matches "${a.query}". Try other words, or check the code.`);
+    return text(hits.map((h) => `### [${h.source}] ${h.title}  (${h.file})\n${h.text}`).join('\n\n'));
+  },
   async search_tickets(a) {
     const list = await ctl.post('/tickets/search', a);
     if (!list.length) return text(a.query ? `No tickets match "${a.query}".` : 'No open tickets.');
@@ -123,6 +147,12 @@ const handlers = {
   },
   async ask_supervisor(a) {
     const r = await ctl.post('/questions/ask', { ...a, ...who });
+    if (r.similar) {
+      return text('Not sent. The supervisor already decided similar questions:\n\n' +
+        r.similar.map((h) => `### ${h.title}\n${h.text}`).join('\n\n') +
+        '\n\nIf one of these covers this report, act on it now (cite it in agent_notes) and do not ask again. ' +
+        'If none fits, call ask_supervisor again with force: true and say in context why they do not apply.');
+    }
     return text(`Question ${r.id} sent to the supervisor. Tell the tester you are checking with the developer and will follow up here, then end your turn.`);
   },
   async report_verification(a) {
@@ -131,7 +161,7 @@ const handlers = {
   },
 };
 
-const server = new Server({ name: 'qa', version: '0.1.0' }, { capabilities: { tools: {} } });
+const server = new Server({ name: 'qa', version: '0.1.1' }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const h = handlers[req.params.name];

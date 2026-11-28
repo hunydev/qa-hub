@@ -87,8 +87,9 @@ td.left, tbody th { text-align: left; } td.left { white-space: normal; }
 .msg.agent { align-self: flex-start; background: var(--agent-bg); border-bottom-left-radius: 4px; }
 .msg.system { align-self: center; background: transparent; color: var(--muted); font-size: 13px; }
 .shots { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .shots img { max-width: 160px; max-height: 110px; border-radius: 6px; display: block; }
-.capture-bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.attachments { display: flex; gap: 6px; padding: 0 12px; flex-wrap: wrap; } .thumb { position: relative; }
+.attachments { display: flex; gap: 6px; padding: 8px 12px 0; flex-wrap: wrap; border-top: 1px solid var(--line); } .attachments:empty { padding: 0; }
+.chat { position: relative; } .chat.dragging::after { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--brand) 14%, transparent); border: 2px dashed var(--brand); border-radius: inherit; font-weight: 600; pointer-events: none; }
+.chat-form .icon { padding: 6px 10px; font-size: 18px; line-height: 1; } .thumb { position: relative; }
 .thumb img { width: 72px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
 .thumb button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--bad); font-size: 13px; line-height: 20px; }
 .chat-form { display: flex; gap: 8px; padding: 10px 12px 12px; align-items: flex-end; } .chat-form textarea { resize: none; }

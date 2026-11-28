@@ -7,7 +7,6 @@ const state = {
   hub: null,
   progress: [],
   attachments: [],
-  stream: null,
   relay: null,
 };
 if (!state.clientId) {
@@ -231,14 +230,36 @@ $('#chat-input').addEventListener('keydown', (e) => {
     $('#chat-form').requestSubmit();
   }
 });
-$('#chat-input').addEventListener('paste', (e) => {
-  for (const item of e.clipboardData?.items ?? []) if (item.type.startsWith('image/')) addAttachment(item.getAsFile());
-});
-
-// ---------------- tab sharing & capture ----------------
-function addAttachment(blob) {
-  if (state.attachments.length >= 5) return alert(t('maxShots'));
-  state.attachments.push({ blob, url: URL.createObjectURL(blob) });
+// ---------------- image attachments (paste · file · drop) ----------------
+const MAX_SIDE = 2000;
+const KEEP_BYTES = 1.5 * 1024 * 1024;
+// Keep small PNG/JPEG/WebP as-is; downscale and re-encode the rest (GIF, huge screenshots) to JPEG.
+async function normalizeImage(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { return null; }
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  if (scale === 1 && file.size <= KEEP_BYTES && ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    bmp.close();
+    return file;
+  }
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale);
+  c.height = Math.round(bmp.height * scale);
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+}
+async function addFiles(files) {
+  for (const f of files) {
+    if (!f.type.startsWith('image/')) { alert(t('badImage')); continue; }
+    if (state.attachments.length >= 5) { alert(t('maxShots')); break; }
+    const blob = await normalizeImage(f);
+    if (!blob) { alert(t('badImage')); continue; }
+    state.attachments.push({ blob, url: URL.createObjectURL(blob) });
+  }
   renderAttachments();
 }
 function clearAttachments() {
@@ -248,7 +269,7 @@ function clearAttachments() {
 }
 function renderAttachments() {
   $('#attachments').innerHTML = state.attachments
-    .map((a, i) => `<div class="thumb"><img src="${a.url}" alt="" /><button data-rm="${i}">×</button></div>`)
+    .map((a, i) => `<div class="thumb"><img src="${a.url}" alt="" /><button type="button" data-rm="${i}">×</button></div>`)
     .join('');
 }
 $('#attachments').addEventListener('click', (e) => {
@@ -258,41 +279,36 @@ $('#attachments').addEventListener('click', (e) => {
   state.attachments.splice(Number(i), 1);
   renderAttachments();
 });
-$('#share-btn').addEventListener('click', async () => {
-  if (state.stream) return stopShare();
-  try {
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { displaySurface: 'browser' }, audio: false, preferCurrentTab: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include',
-    });
-    state.stream = stream;
-    const video = $('#share-video');
-    video.srcObject = stream;
-    await video.play();
-    stream.getVideoTracks()[0].addEventListener('ended', stopShare);
-    $('#share-btn').textContent = t('stopShare');
-    $('#snap-btn').classList.remove('hidden');
-    $('#share-state').textContent = t('sharing');
-  } catch {
-    $('#share-state').textContent = t('shareCancel');
-  }
+$('#chat-input').addEventListener('paste', (e) => {
+  const files = [...(e.clipboardData?.items ?? [])].filter((x) => x.kind === 'file' && x.type.startsWith('image/')).map((x) => x.getAsFile());
+  if (!files.length) return;
+  e.preventDefault();
+  addFiles(files);
 });
-function stopShare() {
-  state.stream?.getTracks().forEach((x) => x.stop());
-  state.stream = null;
-  $('#share-video').srcObject = null;
-  $('#share-btn').textContent = t('share');
-  $('#snap-btn').classList.add('hidden');
-  $('#share-state').textContent = '';
+$('#attach-btn').addEventListener('click', () => $('#file-input').click());
+$('#file-input').addEventListener('change', (e) => {
+  addFiles([...e.target.files]);
+  e.target.value = '';
+});
+{
+  const chat = $('aside.chat');
+  let depth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+  chat.addEventListener('dragenter', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (depth++ === 0) { chat.dataset.drop = t('dropHere'); chat.classList.add('dragging'); }
+  });
+  chat.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+  chat.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; chat.classList.remove('dragging'); } });
+  chat.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth = 0;
+    chat.classList.remove('dragging');
+    addFiles([...e.dataTransfer.files]);
+  });
 }
-$('#snap-btn').addEventListener('click', () => {
-  const v = $('#share-video');
-  const scale = Math.min(1, 1600 / v.videoWidth);
-  const c = document.createElement('canvas');
-  c.width = Math.round(v.videoWidth * scale);
-  c.height = Math.round(v.videoHeight * scale);
-  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-  c.toBlob((b) => b && addAttachment(b), 'image/jpeg', 0.85);
-});
 
 // ---------------- start ----------------
 async function start() {

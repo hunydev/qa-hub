@@ -8,19 +8,22 @@ qa-hub is a harness your agent reads and follows to:
 1. **Set up a hub** for testers — a guide, test cases to tick off, team progress, and a chat (Cloudflare Worker + GitHub Pages or Worker-hosted).
 2. **Write the test content** from the code it knows — the spec (expected behavior), areas, test cases.
 3. **Run a sub-session per tester** — a lightweight agent that reads the code and the spec, asks follow-up questions,
-   looks at tab captures, merges duplicates, and files tickets (GitHub Issues or the hub's own board).
-4. **Supervise** — questions the spec cannot answer come back to your agent while you keep working; it decides or asks you.
+   searches a local knowledge base (spec, FAQ, known issues, code map, past decisions) first, looks at screenshots
+   testers paste or attach, merges duplicates, and files tickets (GitHub Issues or the hub's own board).
+4. **Supervise** — questions the spec and past decisions cannot answer come back to your agent while you keep working;
+   it decides or asks you, and the decision is added to the knowledge base.
 5. **Close the loop** — mark a fix ready, the reporter re-checks, the ticket is verified or reopened.
 
 ```
- testers ── hub (guide · cases · progress · chat · tab capture) ── developer view
+ testers ── hub (guide · cases · progress · chat · screenshots) ── developer view
               │ HTTPS / WebSocket
               ▼
-   Cloudflare Worker ── D1 (content, progress, chat, questions, tickets) · KV (captures) · Durable Object (relay)
+   Cloudflare Worker ── D1 (content, progress, chat, questions, tickets) · KV (images) · Durable Object (relay)
               ▲ one outbound WebSocket — no inbound ports
               │
    developer's PC: qa-hub serve
-      ├─ sub-session per tester: claude -p | codex exec   (read-only + ticket tools)
+      ├─ sub-session per tester: claude -p | codex exec   (read-only + knowledge search + ticket tools)
+      ├─ knowledge base: .qa-hub/knowledge/ + spec + cases (local BM25, decisions appended automatically)
       ├─ question box  ──events──▶  your agent (supervisor): qa-hub watch / answer
       └─ tracker: GitHub Issues | builtin
 ```

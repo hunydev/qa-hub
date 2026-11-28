@@ -39,7 +39,7 @@ export function claudeRunner(opts) {
       const allowed = ['Read', 'Grep', 'Glob', ...input.mcp.tools.map((t) => `mcp__${input.mcp.server}__${t}`)];
       let message = input.message;
       if (input.images.length) {
-        message += `\n\nAttached captures (open them with Read):\n${input.images.map((p) => `- ${p}`).join('\n')}`;
+        message += `\n\nAttached images (open them with Read):\n${input.images.map((p) => `- ${p}`).join('\n')}`;
       }
       const args = [
         '-p',

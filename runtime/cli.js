@@ -9,6 +9,7 @@ import { loadInstance, CONFIG_FILE } from './lib/instance.js';
 import { hubApi } from './lib/api.js';
 import { controlClient } from './lib/control.js';
 import { loadContent, lintContent } from './lib/content.js';
+import { createKnowledge, knowledgeWarnings } from './lib/knowledge.js';
 import { waitForEvents, describe } from './lib/watch.js';
 import { summarize, reportMarkdown, ticketsCsv } from './lib/report.js';
 
@@ -33,7 +34,10 @@ Setup
   hub build [--out DIR]          build the hub site with this instance's apiBase
   hub pages --repo owner/name    publish the hub site to a GitHub Pages repo
   tracker setup [--dry-run]      GitHub labels + issue template (github tracker)
-  lint                           check spec / cases / guide
+  lint                           check spec / cases / guide / knowledge
+  knowledge search "words" [--source faq,decisions] [--k 5]
+                                 try what sub-sessions find in the knowledge base
+  knowledge stats                files and chunks in the knowledge base
   publish                        upload hub content (guide, spec, areas, cases) to the Worker
 
 Running QA
@@ -65,6 +69,7 @@ async function main() {
     case 'lint': {
       const i = await inst();
       const r = lintContent(await loadContent(i));
+      r.warnings.push(...knowledgeWarnings(i));
       r.errors.forEach((e) => out(`error: ${e}`));
       r.warnings.forEach((w) => out(`warning: ${w}`));
       out(r.errors.length ? `${r.errors.length} error(s)` : 'ok');
@@ -78,6 +83,14 @@ async function main() {
       if (r.errors.length) die(`fix lint errors first:\n  ${r.errors.join('\n  ')}`);
       await hubApi(i).put('/api/hub', { ...content, publishedAt: new Date().toISOString() });
       return out(`published: ${content.cases.length} cases, ${content.areas.length} areas, spec ${content.spec.length} chars`);
+    }
+    case 'knowledge': {
+      const kb = createKnowledge(await inst());
+      if (rest[0] === 'stats') return out(JSON.stringify(await kb.stats(), null, 2));
+      if (rest[0] !== 'search' || !rest[1]) die('usage: qa-hub knowledge search "words" [--source faq,decisions] [--k 5] | qa-hub knowledge stats');
+      const hits = await kb.search(rest.slice(1).join(' '), { k: Number(args.k) || 5, sources: args.source ? String(args.source).split(',') : undefined });
+      if (!hits.length) return out('no match');
+      return out(hits.map((h) => `── [${h.source}] ${h.title}  (${h.file})  score ${h.score} · coverage ${h.coverage}\n${h.text}`).join('\n\n'));
     }
     case 'infra':
       return infra(rest[0]);

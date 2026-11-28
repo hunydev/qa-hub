@@ -19,7 +19,7 @@ This file tells you what qa-hub is and how to run it. Follow the guides in order
 |---|---|---|---|
 | 1 | [guide/01-diagnose.md](guide/01-diagnose.md) | check tools, identify yourself, pick options | answer a few questions |
 | 2 | [guide/02-infra.md](guide/02-infra.md) | Cloudflare Worker, hub site, tracker | log in (wrangler, gh), approve resource creation |
-| 3 | [guide/03-content.md](guide/03-content.md) | write spec, cases, tester guide from the code | review |
+| 3 | [guide/03-content.md](guide/03-content.md) | write spec, cases, tester guide, knowledge base (FAQ, known issues, code map) from the code | review |
 | 4 | [guide/04-open.md](guide/04-open.md) | start the runtime, start supervising, draft the announcement | send the announcement |
 | 5 | [guide/05-supervise.md](guide/05-supervise.md) | answer sub-session questions while you keep working | decide when you ask |
 | 6 | [guide/06-observe.md](guide/06-observe.md) | report status, triage tickets, fix bugs | prioritize |

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { HARNESS, run } from './lib/util.js';
 import { loadInstance } from './lib/instance.js';
 import { loadContent, lintContent } from './lib/content.js';
+import { createKnowledge, knowledgeWarnings } from './lib/knowledge.js';
 import { createRunner } from './runners/index.js';
 
 export async function doctor(args) {
@@ -37,6 +38,10 @@ export async function doctor(args) {
   lint.errors.forEach((e) => bad(`content: ${e}`));
   lint.warnings.forEach((w) => warn(`content: ${w}`));
   if (!lint.errors.length) ok(`content: ${content.cases.length} cases, ${content.areas.length} areas, spec ${content.spec.length} chars`);
+  const kw = knowledgeWarnings(inst);
+  kw.forEach((w) => warn(`knowledge: ${w}`));
+  const ks = await createKnowledge(inst).stats();
+  if (!kw.length) ok(`knowledge: ${ks.chunks} chunks from ${ks.files} files (${Object.entries(ks.bySource).map(([k, n]) => `${k} ${n}`).join(', ')})`);
   if (existsSync(join(inst.root, '.gitignore')) || existsSync(join(inst.dir, '.gitignore'))) ok('.gitignore present');
   if (!existsSync(join(inst.dir, '.gitignore'))) warn('.qa-hub/.gitignore missing — make sure state/ is not committed');
 

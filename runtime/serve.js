@@ -12,13 +12,14 @@ import { join } from 'node:path';
 import { HARNESS, log, duration } from './lib/util.js';
 import { hubApi } from './lib/api.js';
 import { loadContent, renderSubsessionPrompt } from './lib/content.js';
+import { createKnowledge } from './lib/knowledge.js';
 import { createRunner } from './runners/index.js';
 import { createTracker } from './trackers/index.js';
 import { ticketBody, headings } from './trackers/format.js';
 
-export const SUB_TOOLS = ['search_tickets', 'get_ticket', 'create_ticket', 'comment_ticket', 'ask_supervisor', 'report_verification'];
+export const SUB_TOOLS = ['search_knowledge', 'search_tickets', 'get_ticket', 'create_ticket', 'comment_ticket', 'ask_supervisor', 'report_verification'];
 const TOOL_STATUS = {
-  Read: 'reading_code', Grep: 'reading_code', Glob: 'reading_code',
+  Read: 'reading_code', Grep: 'reading_code', Glob: 'reading_code', search_knowledge: 'checking_docs',
   search_tickets: 'searching_tickets', get_ticket: 'searching_tickets',
   create_ticket: 'filing_ticket', comment_ticket: 'filing_ticket', report_verification: 'filing_ticket',
   ask_supervisor: 'asking_supervisor',
@@ -34,6 +35,7 @@ export async function serve(inst) {
   const content = await loadContent(inst);
   const lang = content.language;
   const areaName = Object.fromEntries(content.areas.map((a) => [a.label, a.name]));
+  const kb = createKnowledge(inst);
 
   const shotsDir = inst.state('shots');
   const mcpDir = inst.state('mcp');
@@ -154,24 +156,25 @@ export async function serve(inst) {
     status(clientId, waiting.has(clientId) ? 'waiting_supervisor' : 'idle');
   }
 
+  const EXT = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' };
   async function downloadShot(key) {
-    const file = join(shotsDir, `${key}.jpg`);
-    if (!existsSync(file)) {
-      const res = await fetch(api.shotUrl(key));
-      if (!res.ok) throw new Error(`capture download failed ${key}`);
-      await writeFile(file, Buffer.from(await res.arrayBuffer()));
-    }
+    const have = ['jpg', 'png', 'webp'].map((e) => join(shotsDir, `${key}.${e}`)).find((f) => existsSync(f));
+    if (have) return { file: have, url: api.shotUrl(key) };
+    const res = await fetch(api.shotUrl(key));
+    if (!res.ok) throw new Error(`image download failed ${key}`);
+    const file = join(shotsDir, `${key}.${EXT[res.headers.get('content-type')] ?? 'jpg'}`);
+    await writeFile(file, Buffer.from(await res.arrayBuffer()));
     return { file, url: api.shotUrl(key) };
   }
 
   function onChat({ clientId, name, text, shots }) {
     names.set(clientId, name);
-    log(`[${name}] ← ${text.slice(0, 90).replace(/\n/g, ' ')}${shots.length ? ` (+${shots.length} capture)` : ''}`);
+    log(`[${name}] ← ${text.slice(0, 90).replace(/\n/g, ' ')}${shots.length ? ` (+${shots.length} image)` : ''}`);
     enqueue(clientId, async () => {
       const files = await Promise.all(shots.map(downloadShot));
-      let msg = `[Tester: ${name}]\n${text || '(capture only, no text)'}`;
+      let msg = `[Tester: ${name}]\n${text || '(image only, no text)'}`;
       if (files.length) {
-        msg += `\n\nCaptures (use these URLs in screenshot_urls):\n${files.map((f, i) => `- capture ${i + 1}: ${f.url}`).join('\n')}`;
+        msg += `\n\nImages the tester attached (use these URLs in screenshot_urls):\n${files.map((f, i) => `- image ${i + 1}: ${f.url}`).join('\n')}`;
       }
       await turn(clientId, msg, files.map((f) => f.file));
     });
@@ -185,7 +188,11 @@ export async function serve(inst) {
     emit({ kind: 'question', id: q.id, tester: q.tester, question: q.question, context: q.context, carriedOver: true });
   }
 
-  async function ask({ clientId, tester, question, context }) {
+  async function ask({ clientId, tester, question, context, force }) {
+    if (!force) {
+      const similar = (await kb.search(question, { k: 3, sources: ['decisions'] })).filter((r) => r.coverage >= 0.5);
+      if (similar.length) return { similar };
+    }
     const id = `q-${Date.now().toString(36)}${randomBytes(2).toString('hex')}`;
     const q = { id, clientId, tester, question, context, createdAt: new Date().toISOString() };
     await api.post('/api/questions', q);
@@ -202,6 +209,7 @@ export async function serve(inst) {
     pending.delete(id);
     if (![...pending.values()].some((x) => x.clientId === q.clientId)) waiting.delete(q.clientId);
     emit({ kind: 'answered', id, decision, decidedBy });
+    if (decidedBy !== 'timeout') await kb.appendDecision(q, { decision, note, decidedBy }).catch((e) => log('decision log failed', e.message));
     enqueue(q.clientId, () =>
       turn(q.clientId,
         `[Supervisor answer ${id}]\nQuestion: ${q.question}\nDecision: ${decision}\nNote: ${note || '-'}\n` +
@@ -225,7 +233,7 @@ export async function serve(inst) {
         log(`question ${q.id} expired`);
         api.patch(`/api/questions/${q.id}`, { status: 'expired', decision: 'undecided', note: 'No answer in time', decidedBy: 'timeout' })
           .catch(() => {})
-          .finally(() => resolveQuestion(q.id, { decision: 'undecided', note: 'No answer in time — file it as needs_spec.' }, true).catch(() => {}));
+          .finally(() => resolveQuestion(q.id, { decision: 'undecided', note: 'No answer in time — file it as needs_spec.', decidedBy: 'timeout' }, true).catch(() => {}));
       }
     }
   }, 60000);
@@ -253,7 +261,7 @@ export async function serve(inst) {
 
   async function commentTicket({ clientId, tester, key, comment, screenshot_urls }) {
     const shots = (screenshot_urls ?? []).filter((u) => u.startsWith(shotPrefix));
-    const body = `${h.more(tester)}\n\n${comment}${shots.length ? `\n\n${shots.map((u, i) => `![capture ${i + 1}](${u})`).join('\n')}` : ''}\n<!-- qa-hub client=${clientId} -->`;
+    const body = `${h.more(tester)}\n\n${comment}${shots.length ? `\n\n${shots.map((u, i) => `![image ${i + 1}](${u})`).join('\n')}` : ''}\n<!-- qa-hub client=${clientId} -->`;
     await tracker.comment(key, tester, body);
     emit({ kind: 'ticket_commented', key, reporter: tester });
     return { ok: true };
@@ -300,6 +308,7 @@ export async function serve(inst) {
   };
   const routes = {
     'POST /status': (b) => (status(b.clientId, b.state), { ok: true }),
+    'POST /knowledge/search': (b) => kb.search(b.query ?? '', { k: Math.min(Number(b.k) || 5, 10), sources: b.sources }),
     'POST /tickets/search': (b) => tracker.search(b.query ?? '', { includeClosed: b.include_closed }),
     'POST /tickets/get': (b) => tracker.get(b.key),
     'POST /tickets/create': createTicket,
@@ -346,6 +355,7 @@ export async function serve(inst) {
   await writeFile(inst.state('control.json'), JSON.stringify({ url, token, pid: process.pid }, null, 2));
   log(`qa-hub serve · ${content.service.name} · runner=${runner.id} · tracker=${tracker.id} · control ${url}`);
   log(`project ${inst.root}`);
+  kb.stats().then((k) => log(`knowledge: ${k.chunks} chunks from ${k.files} files (${Object.entries(k.bySource).map(([s, n]) => `${s} ${n}`).join(', ')})`));
   if (pending.size) log(`${pending.size} open question(s) waiting for the supervisor`);
   connect();
 }

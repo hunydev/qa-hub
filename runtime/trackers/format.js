@@ -21,7 +21,7 @@ export const headings = (lang) => H[lang] ?? H.en;
 
 export function shotsMarkdown(urls, prefix, h) {
   const ok = (urls ?? []).filter((u) => typeof u === 'string' && u.startsWith(prefix));
-  return ok.length ? ok.map((u, i) => `![capture ${i + 1}](${u})`).join('\n') : h.none;
+  return ok.length ? ok.map((u, i) => `![image ${i + 1}](${u})`).join('\n') : h.none;
 }
 
 export function ticketBody(t, { lang, areaName, shotPrefix }) {

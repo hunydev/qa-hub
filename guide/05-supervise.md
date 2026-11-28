@@ -25,7 +25,10 @@ qa-hub answer <id> --decision bug|intended|undecided --note "why, for the sub-se
 ```
 - If you cannot decide, **ask the developer** first (one short question with your recommendation), then answer with `--by human`.
 - `--note` goes to the sub-session; `--tester-message` is passed on to the tester (write it in `config.language`).
-- When a decision settles a spec gap, update `spec.md` and `qa-hub publish` so the same question does not come back.
+- Every answer is appended to `.qa-hub/knowledge/decisions.md`. Before a sub-session's next question reaches you,
+  `ask_supervisor` checks it against past decisions and hands the matching ones back instead — so write the note
+  as a rule ("weekend bookings: allowed for now, decision pending"), not only as a reply to one tester.
+- When a decision settles a spec gap, update `spec.md` and `qa-hub publish` as well.
 - The developer can also answer from the developer view (`admin.html`). Unanswered questions expire after `supervisor.expireAfter`
   and become `needs-spec` tickets.
 

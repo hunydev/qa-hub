@@ -47,7 +47,7 @@ State which agent you are and test what you can do:
 cd <project>
 qa-hub init --name "<Service>" --language ko --tracker github --repo owner/name --runner claude --agent claude-code
 ```
-This creates `.qa-hub/` with `qa-hub.config.json`, `spec.md`, `cases.yml`, `guide.md`, `.gitignore`.
+This creates `.qa-hub/` with `qa-hub.config.json`, `spec.md`, `cases.yml`, `guide.md`, `knowledge/` (faq, known issues, code map), `.gitignore`.
 Fill `service`, `target`, `areas` now; content comes in phase 3.
 
 Config reference:

@@ -18,6 +18,8 @@ each tester's conversation, case matrix.
 - Merge obvious duplicates the sub-sessions missed (comment + close one).
 - `needs-spec` tickets: collect them and ask the developer for decisions in one go; then update `spec.md`, `qa-hub publish`,
   and close or convert the tickets.
+- Keep the knowledge base current: a bug you decide not to fix now, or behavior that keeps surprising testers, goes into
+  `knowledge/known-issues.md`; a question testers keep asking goes into `knowledge/faq.md`. No restart needed.
 - Fix bugs as usual with the developer; deploy to the test target; then [07-reverify.md](07-reverify.md).
 
 ## Where things are
@@ -26,5 +28,6 @@ each tester's conversation, case matrix.
 |---|---|
 | Tickets | GitHub Issues (`qa` label) or the hub board; `qa-hub export --format csv\|md` |
 | Conversations | hub (developer view) · `.qa-hub/state/sessions.json` maps testers to sub-session IDs |
-| Captures | Worker KV, linked from tickets; local copies in `.qa-hub/state/shots/` |
+| Images testers attached | Worker KV, linked from tickets; local copies in `.qa-hub/state/shots/` |
+| Supervisor decisions | `.qa-hub/knowledge/decisions.md` (also searched by sub-sessions) |
 | Runtime log | the `qa-hub serve` output |

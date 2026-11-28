@@ -17,4 +17,6 @@ Delete only what this instance created: take the names and IDs from `.qa-hub/sta
 the Cloudflare account may hold unrelated resources.
 | Local state | `.qa-hub/state/` |
 
-Keep `.qa-hub/` (config, spec, cases, guide) in the project for the next round — update the version, content, `publish`.
+Keep `.qa-hub/` (config, spec, cases, guide, knowledge) in the project for the next round — update the version, content, `publish`.
+Before the next round, move settled rules from `knowledge/decisions.md` into `spec.md`, fixed items out of
+`known-issues.md`, and start a fresh `decisions.md`. Review `decisions.md` before committing it: its context lines quote reports.

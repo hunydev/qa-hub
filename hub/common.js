@@ -119,16 +119,16 @@ const STR = {
     tickets: 'All tickets', spec: 'Spec', target: 'Test here', pass: 'Pass', fail: 'Fail', blocked: 'Blocked', todo: 'Not run',
     steps: 'Steps', expected: 'Expected', note: 'Note (optional)', myProgress: 'my progress', onlineNow: 'online now',
     agent: 'QA agent', online: 'connected', offline: 'offline', connecting: 'connecting…', reconnecting: 'reconnecting…',
-    denied: 'access denied', send: 'Send', share: '🖥️ Share test tab', stopShare: '⏹ Stop sharing', snap: '📸 Capture',
-    sharing: 'Sharing — capture when the problem is visible', shareCancel: 'Sharing cancelled',
-    chatPh: 'Describe what you did and what you saw (you can paste images)', maxShots: 'Up to 5 captures per message.',
+    denied: 'access denied', send: 'Send', attach: 'Attach image', dropHere: 'Drop images here',
+    chatPh: 'Describe what you did and what you saw (paste or attach screenshots)', maxShots: 'Up to 5 images per message.',
+    badImage: 'This file cannot be attached. Use a PNG, JPEG, WebP or GIF image.',
     notConnected: 'Not connected yet. Please try again in a moment.',
-    hello: (n, s) => `Hi ${n}! Tell me about anything odd while testing ${s}. Showing the screen helps a lot.`,
+    hello: (n, s) => `Hi ${n}! Tell me about anything odd while testing ${s}. A screenshot helps a lot — paste it here or use 📎.`,
     noTickets: 'No tickets yet.', noMine: 'You have not reported anything yet.', reverify: 'Please re-check — the developer fixed this',
     reports: (n) => `+${n} more`, state: { open: 'open', 'fix-ready': 'please re-check', verified: 'verified', closed: 'closed', reopened: 'reopened' },
     status: {
       thinking: 'thinking…', reading_code: 'looking at the code…', searching_tickets: 'checking existing tickets…',
-      filing_ticket: 'filing the ticket…', asking_supervisor: 'asking the developer…', waiting_supervisor: 'waiting for the developer — I will follow up here', idle: '',
+      filing_ticket: 'filing the ticket…', checking_docs: 'checking the docs…', asking_supervisor: 'asking the developer…', waiting_supervisor: 'waiting for the developer — I will follow up here', idle: '',
     },
     notPublished: 'The test content has not been published yet.',
   },
@@ -139,16 +139,16 @@ const STR = {
     tickets: '전체 티켓', spec: '명세', target: '테스트 대상', pass: '통과', fail: '실패', blocked: '막힘', todo: '미진행',
     steps: '절차', expected: '기대 결과', note: '메모 (선택)', myProgress: '내 진행', onlineNow: '지금 접속',
     agent: 'QA 에이전트', online: '연결됨', offline: '오프라인', connecting: '연결 중…', reconnecting: '다시 연결 중…',
-    denied: '접근 거부', send: '보내기', share: '🖥️ 테스트 탭 공유', stopShare: '⏹ 공유 중지', snap: '📸 캡처',
-    sharing: '공유 중 — 문제가 보일 때 캡처하세요', shareCancel: '공유를 취소했어요',
-    chatPh: '무엇을 했고 무엇이 보였는지 편하게 적어 주세요 (이미지 붙여넣기 가능)', maxShots: '캡처는 한 번에 5장까지 보낼 수 있어요.',
+    denied: '접근 거부', send: '보내기', attach: '이미지 첨부', dropHere: '여기에 이미지를 놓으세요',
+    chatPh: '무엇을 했고 무엇이 보였는지 편하게 적어 주세요 (스크린샷 붙여넣기·첨부 가능)', maxShots: '이미지는 한 번에 5장까지 보낼 수 있어요.',
+    badImage: '첨부할 수 없는 파일이에요. PNG, JPEG, WebP, GIF 이미지를 사용해 주세요.',
     notConnected: '아직 연결되지 않았어요. 잠시 후 다시 보내 주세요.',
-    hello: (n, s) => `안녕하세요 ${n}님! ${s} 테스트하다가 이상한 점이 있으면 편하게 말해 주세요. 화면을 같이 보여주시면 더 빨리 파악할 수 있어요.`,
+    hello: (n, s) => `안녕하세요 ${n}님! ${s} 테스트하다가 이상한 점이 있으면 편하게 말해 주세요. 스크린샷을 붙여넣거나 📎로 첨부해 주시면 더 빨리 파악할 수 있어요.`,
     noTickets: '아직 등록된 티켓이 없어요.', noMine: '아직 제보한 내용이 없어요.', reverify: '다시 확인해 주세요 — 개발자가 수정했어요',
     reports: (n) => `외 ${n}건`, state: { open: '열림', 'fix-ready': '재확인 요청', verified: '확인 완료', closed: '닫힘', reopened: '다시 열림' },
     status: {
       thinking: '확인하는 중…', reading_code: '코드를 살펴보는 중…', searching_tickets: '기존 티켓을 찾는 중…',
-      filing_ticket: '티켓을 등록하는 중…', asking_supervisor: '개발 담당 에이전트에게 묻는 중…', waiting_supervisor: '개발 담당 확인을 기다리는 중 — 답이 오면 여기서 알려드릴게요', idle: '',
+      filing_ticket: '티켓을 등록하는 중…', checking_docs: '자료를 찾아보는 중…', asking_supervisor: '개발 담당 에이전트에게 묻는 중…', waiting_supervisor: '개발 담당 확인을 기다리는 중 — 답이 오면 여기서 알려드릴게요', idle: '',
     },
     notPublished: '아직 테스트 내용이 게시되지 않았어요.',
   },
@@ -162,4 +162,5 @@ export const t = (k, ...a) => {
 export const applyI18n = (root = document) => {
   root.querySelectorAll('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
   root.querySelectorAll('[data-i18n-ph]').forEach((el) => (el.placeholder = t(el.dataset.i18nPh)));
+  root.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); el.setAttribute('aria-label', el.title); });
 };
