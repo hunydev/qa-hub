@@ -20,6 +20,22 @@ export function githubTracker(inst, api) {
   };
   const summary = (i) => ({ key: `gh-${i.number}`, number: i.number, title: i.title, url: i.url, state: stateOf(i) });
 
+  /** Make sure an issue that was filed outside qa-hub (or before the hub existed) is mirrored to the hub. */
+  async function mirror(key) {
+    const existing = await api.get(`/api/tickets/${key}`).catch(() => null);
+    if (existing?.key) return;
+    const i = JSON.parse(await gh(['issue', 'view', num(key), '--json', 'number,title,state,labels,url,body']));
+    const labels = i.labels.map((l) => l.name);
+    const reporter = i.body?.match(/###\s*(?:Reporter|제보자)\s*\n+([^\n]+)/)?.[1]?.trim() ?? 'github';
+    await api.post('/api/tickets', {
+      tracker: 'github', key, number: i.number, url: i.url, title: i.title, body: i.body ?? '', reporter,
+      area: labels.find((l) => l.startsWith('area:')) ?? null, severity: labels.find((l) => l.startsWith('severity:')) ?? null,
+      needsSpec: labels.includes('needs-spec'),
+    }).catch(() => {});
+    const state = stateOf(i);
+    if (state !== 'open') await api.patch(`/api/tickets/${key}`, { state }).catch(() => {});
+  }
+
   return {
     id: 'github',
     async search(q, { includeClosed } = {}) {
@@ -40,6 +56,7 @@ export function githubTracker(inst, api) {
     },
     async comment(key, author, body) {
       await gh(['issue', 'comment', num(key), '--body-file', '-'], body);
+      await mirror(key);
       await api.post(`/api/tickets/${key}/comments`, { author, body }).catch(() => {});
       await api.patch(`/api/tickets/${key}`, { bump: author !== 'developer' }).catch(() => {});
     },
@@ -50,6 +67,7 @@ export function githubTracker(inst, api) {
       await gh(['issue', 'edit', n, ...(add ? ['--add-label', add] : []), '--remove-label', remove.join(',')]).catch(() => {});
       if (state === 'verified' || state === 'closed') await gh(['issue', 'close', n]).catch(() => {});
       if (state === 'reopened' || state === 'open') await gh(['issue', 'reopen', n]).catch(() => {});
+      await mirror(key);
       await api.patch(`/api/tickets/${key}`, { state }).catch(() => {});
     },
     /** Labels + issue template in the project repo */

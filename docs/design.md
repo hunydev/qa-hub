@@ -5,7 +5,9 @@
 >
 > **구현 확인 (Huddle 리허설)**: 제보 → 티켓(builtin), 비동기 질문 → 감독(Claude Code 데스크톱, background 깨우기) → 서브 세션 재개 → needs-spec,
 > 재검증(fix-ready → 테스터 확인 → verified), Codex 실행기(이미지·세션 이어가기·MCP), 테스터 화면·개발자 화면.
-> 아직 실측하지 않은 것: GitHub 트래커 v0.1 경로, `hub pages`, ChatGPT 데스크톱, wait-loop 모드의 Codex 감독.
+> **2차 검증 (가이드대로 새로 구축)**: GitHub 트래커(중복 → 기존 이슈 댓글 + 허브 미러, 새 이슈·라벨, fix-ready → verified 시 이슈 닫힘),
+> `hub pages`(Pages 저장소 생성·배포, CORS), Codex 감독 wait-loop(`--add-dir <harness>` + 로컬 네트워크 허용 필요).
+> 아직 실측하지 않은 것: ChatGPT 데스크톱.
 
 ---
 

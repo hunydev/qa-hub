@@ -100,7 +100,7 @@ function render() {
   const st = t('state');
   $('#ticket-table').innerHTML = `<thead><tr><th>ID</th><th></th><th></th><th>Title</th><th>Reporter</th><th>Case</th><th>#</th></tr></thead><tbody>${d.tickets
     .map((x) => `<tr class="st-${x.state}">
-      <td>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.key)}</a>` : esc(x.key)}</td>
+      <td>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.tracker === 'github' ? `#${x.number}` : x.key)}</a>` : esc(x.key)}</td>
       <td><span class="pill state">${esc(st[x.state] ?? x.state)}</span>${x.needsSpec ? ' <span class="pill">needs-spec</span>' : ''}</td>
       <td>${esc((x.severity ?? '').replace('severity:', ''))}</td>
       <td class="left">${esc(x.title)}</td><td>${esc(x.reporter)}</td><td>${esc(x.caseId ?? '')}</td><td>${x.reports}</td></tr>`)

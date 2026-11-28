@@ -130,10 +130,11 @@ function renderTeam() {
 
 // ---------------- tickets ----------------
 const SEV = { 'severity:high': 'high', 'severity:medium': 'medium', 'severity:low': 'low' };
+const ticketLabel = (x) => (x.tracker === 'github' ? `#${x.number}` : x.key);
 function ticketItem(x) {
   const st = t('state')[x.state] ?? x.state;
   return `<li class="ticket st-${x.state}">
-    ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.key)}</a>` : `<b>${esc(x.key)}</b>`}
+    ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(ticketLabel(x))}</a>` : `<b>${esc(ticketLabel(x))}</b>`}
     <span class="ticket-title">${esc(x.title)}</span>
     <span class="ticket-meta">
       ${x.severity ? `<span class="pill sev-${SEV[x.severity]}">${SEV[x.severity]}</span>` : ''}

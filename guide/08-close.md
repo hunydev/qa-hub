@@ -8,10 +8,13 @@
 
 | Resource | Remove with |
 |---|---|
-| Worker | `wrangler delete --config .qa-hub/state/worker/wrangler.jsonc` |
-| D1 (progress, chats, tickets of the builtin tracker) | `wrangler d1 delete <name>` — export tickets first |
-| KV (captures, linked from tickets) | `wrangler kv namespace delete --namespace-id <id>` — breaks images in tickets |
-| Pages repo | `gh repo delete OWNER/<repo>` |
+| Worker | `wrangler delete <name>` (asks for confirmation; non-interactive: pipe `y`) |
+| D1 (progress, chats, tickets of the builtin tracker) | `wrangler d1 delete <name> -y` — export tickets first |
+| KV (captures, linked from tickets) | `wrangler kv namespace delete --namespace-id <id> -y` — breaks images in tickets |
+| Pages repo | `gh repo delete OWNER/<repo>` (needs the `delete_repo` scope: `gh auth refresh -s delete_repo`) |
+
+Delete only what this instance created: take the names and IDs from `.qa-hub/state/worker/wrangler.jsonc` —
+the Cloudflare account may hold unrelated resources.
 | Local state | `.qa-hub/state/` |
 
 Keep `.qa-hub/` (config, spec, cases, guide) in the project for the next round — update the version, content, `publish`.

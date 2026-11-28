@@ -41,7 +41,7 @@ Claude Code users can also install it as a plugin: `/plugin marketplace add huny
 | | Supervisor | Sub-session runner |
 |---|---|---|
 | Claude Code (desktop, CLI) | ✅ woken by background `qa-hub watch` | ✅ `claude -p` |
-| Codex (CLI) | ✅ wait-loop or manual (not woken by background work) | ✅ `codex exec` |
+| Codex (CLI) | ✅ wait-loop or manual (not woken by background work; see sandbox notes) | ✅ `codex exec` |
 | ChatGPT desktop (Codex) | expected to work like Codex, not verified | uses the Codex CLI |
 
 Supervisor and sub-sessions can be different agents. Each runs on the operator's own login (subscription or API key);

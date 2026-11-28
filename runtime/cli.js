@@ -229,8 +229,8 @@ wrangler kv namespace create ${name}-shots
 qa-hub infra config --d1 <database_id> --kv <namespace_id> --origins <hub site origin, e.g. https://OWNER.github.io>
 qa-hub infra secrets
 wrangler d1 execute ${name} --remote --file "${schema}" --config "${conf}"
+${i.config.hub?.mode === 'worker-assets' ? 'qa-hub hub build\n' : ''}wrangler deploy --config "${conf}"
 wrangler secret bulk "${join(workerDir, 'secrets.json')}" --config "${conf}"
-wrangler deploy --config "${conf}"
 # then set hub.apiBase in ${CONFIG_FILE} to the https://${name}.<subdomain>.workers.dev URL`);
     return;
   }

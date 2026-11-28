@@ -42,6 +42,7 @@ qa-hub hub pages --repo OWNER/<service>-qa-hub     # creates the repo if needed 
 ```
 The hub app contains no project content — guide, spec and cases are loaded from the Worker behind the access code.
 After the first publish, make sure the Pages origin is in `--origins` and redeploy the Worker.
+If the first Pages deployment fails (Pages enabled after the push), run `gh workflow run pages.yml --repo OWNER/<repo>`.
 GitHub Enterprise users can use `--private` and Pages access control.
 
 ## 2.4 Tracker

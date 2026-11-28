@@ -13,6 +13,8 @@ const ctl = await controlClient(inst);
 const areas = inst.config.areas ?? [];
 const who = { clientId: CLIENT_ID, tester: TESTER };
 
+/** How to name a ticket to the tester: GitHub issues as #N, builtin tickets by key. The key stays the tool argument. */
+const label = (t) => (/^gh-\d+$/.test(t.key) ? `#${t.key.slice(3)} (key ${t.key})` : t.key);
 const text = (t) => ({ content: [{ type: 'text', text: typeof t === 'string' ? t : JSON.stringify(t, null, 2) }] });
 const fail = (t) => ({ content: [{ type: 'text', text: t }], isError: true });
 
@@ -104,16 +106,16 @@ const handlers = {
   async search_tickets(a) {
     const list = await ctl.post('/tickets/search', a);
     if (!list.length) return text(a.query ? `No tickets match "${a.query}".` : 'No open tickets.');
-    return text(list.map((t) => `${t.key} [${t.state}] ${t.title}`).join('\n'));
+    return text(list.map((t) => `${label(t)} [${t.state}] ${t.title}`).join('\n'));
   },
   async get_ticket(a) {
     const t = await ctl.post('/tickets/get', a);
     const comments = (t.comments ?? []).map((c) => `--- ${c.author ?? ''} ${String(c.createdAt ?? '').slice(0, 10)}\n${c.body}`).join('\n');
-    return text(`${t.key} [${t.state}] ${t.title}\n\n${t.body ?? ''}\n${comments}`);
+    return text(`${label(t)} [${t.state}] ${t.title}\n\n${t.body ?? ''}\n${comments}`);
   },
   async create_ticket(a) {
     const t = await ctl.post('/tickets/create', { ...a, ...who });
-    return text(`Created ${t.key}: ${t.title}${t.url ? `\n${t.url}` : ''}`);
+    return text(`Created ${label(t)}: ${t.title}${t.url ? `\n${t.url}` : ''}`);
   },
   async comment_ticket(a) {
     await ctl.post('/tickets/comment', { ...a, ...who });

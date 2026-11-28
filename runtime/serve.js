@@ -276,6 +276,7 @@ export async function serve(inst) {
         enqueue(t.clientId, () =>
           turn(t.clientId,
             `[Re-verify request ${key}] The developer marked "${t.title}" as fixed${note ? ` (${note})` : ''}.\n` +
+            `Call this ticket ${t.tracker === 'github' ? `#${t.number}` : key} when talking to the tester.\n` +
             'Tell the tester, ask them to retry the original steps, and report the result with report_verification when they answer.'),
         );
       }
