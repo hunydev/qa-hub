@@ -197,7 +197,7 @@ function invalidArgs(name, args) {
   return problems.length ? `Not done — fix the arguments and call ${name} again: ${problems.join('; ')}.` : null;
 }
 
-const server = new Server({ name: 'qa', version: '0.1.6' }, { capabilities: { tools: {} } });
+const server = new Server({ name: 'qa', version: '0.1.7' }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const h = handlers[req.params.name];

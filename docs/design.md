@@ -392,7 +392,8 @@ interface Tracker {
 | `qa-hub serve` | 에이전트 (백그라운드) | 중계 연결, 서브 세션 실행, 질문함 |
 | `qa-hub watch [--once] [--json]` | 감독 | 이벤트(질문, 새 티켓, 재확인 결과)를 한 줄씩 출력. `--once`는 첫 이벤트에서 종료 |
 | `qa-hub questions` / `answer <id> …` | 감독 | 질문함 보기 / 답하기 |
-| `qa-hub status` | 감독 | 진행률·티켓·테스터 요약 (개발자에게 보고용) |
+| `qa-hub status` | 감독 | 진행률·티켓·테스터 요약, 오늘 서브 세션 사용량 (개발자에게 보고용) |
+| `qa-hub usage [--days 7]` | 감독 | 날짜별·테스터별 턴 수, 실패, 비용(Claude)·토큰(Codex), 응답 시간 중앙값·p90 |
 | `qa-hub ticket <id> fix-ready|close …` | 감독 | 티켓 상태 변경, 재확인 요청 |
 | `qa-hub report` | 감독 | 종료 리포트 `qa-report.md` |
 

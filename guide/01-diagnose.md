@@ -67,6 +67,8 @@ Config reference:
 | `supervisor.wake` | `background` · `wait-loop` · `manual` (see 05) |
 | `supervisor.batch` | `immediate` or a window like `"15m"` |
 | `supervisor.expireAfter` | unanswered questions become `undecided` after this (`"4h"`) |
-| `subsession` | `{runner, command?, model, effort, maxConcurrent}` |
+| `supervisor.slowTurn` | a sub-session reply slower than this raises a `SLOW REPLY` event (`"2m"`) |
+| `subsession` | `{runner, command?, model, effort, maxConcurrent, budget?}` |
+| `subsession.budget` | optional daily limits: `{dailyUsd, perTesterDailyUsd, perTesterDailyTurns}` (USD limits apply to Claude, which reports cost; turns apply to both). Over a limit, the tester is told and the supervisor gets one `BUDGET REACHED` event per day. Edits apply without restarting `serve` |
 
 Next: [02-infra.md](02-infra.md)
