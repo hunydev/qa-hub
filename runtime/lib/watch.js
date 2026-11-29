@@ -18,6 +18,12 @@ export function describe(e) {
       return `RE-VERIFIED ${e.key} by ${e.reporter}: ${e.fixed ? 'fixed ✔' : 'still failing ✘ (reopened)'}`;
     case 'ticket_state':
       return `TICKET ${e.key} → ${e.state}`;
+    case 'turn_failed':
+      return `SUB-SESSION FAILED for ${e.tester ?? '?'}: ${e.error} — check the runner login / qa-hub doctor (repeats are muted for 10 min)`;
+    case 'slow':
+      return `SLOW REPLY: ${e.seconds}s for ${e.tester} — see qa-hub usage; consider a lighter model or more maxConcurrent`;
+    case 'budget':
+      return `BUDGET REACHED (${e.limit} ${e.used}/${e.max}) — ${e.tester}'s messages are not answered today. Raise subsession.budget in qa-hub.config.json if the developer agrees`;
     default:
       return `${e.kind} ${JSON.stringify(e)}`;
   }

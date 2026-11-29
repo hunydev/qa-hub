@@ -6,10 +6,10 @@
 // Needs a platform where wrangler's local runtime works (Linux, macOS, Windows x64 — on Windows ARM64 use WSL).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HARNESS, parseArgs } from '../runtime/lib/util.js';
-import { startStack } from './lib/stack.js';
+import { startStack, until } from './lib/stack.js';
 
 const a = parseArgs(process.argv.slice(2));
 const VERSION = JSON.parse(readFileSync(join(HARNESS, 'package.json'), 'utf8')).version;
@@ -198,6 +198,39 @@ test('a message sent while the runtime is offline is answered when it comes back
   await s.startServe();
   assert.equal(await answered, 'FAQ faq');
   kim.close();
+});
+
+test('usage is published to the developer page and shown by the CLI', async () => {
+  const m = await until('metrics on the overview', async () => {
+    const o = (await get('/api/admin/overview')).body;
+    return o.metrics?.turns >= 8 ? o.metrics : null;
+  }, 30000);
+  assert.ok(m.testers.some((x) => x.name === '박테스터' && x.turns >= 2));
+  assert.equal(m.maxConcurrent, 2);
+  const usage = JSON.parse(await qa('usage', '--json'));
+  assert.ok(usage.today.turns >= 8);
+  assert.match(await qa('status'), /Sub-sessions today: \d+ turns/);
+});
+
+test('a tester over the daily budget is told so and the supervisor is alerted once', async () => {
+  const cfgFile = join(dir, 'qa-hub.config.json');
+  const original = readFileSync(cfgFile, 'utf8');
+  const cfg = JSON.parse(original);
+  cfg.subsession.budget = { perTesterDailyTurns: 1 };
+  writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
+  try {
+    const t = tester('예산테스터', 'sim-budget-0001');
+    await t.ready;
+    assert.equal(await t.next('FAQ 비밀번호는요?'), 'FAQ faq');
+    const watch = qa('watch', '--once', '--timeout', '30s', '--kinds', 'budget');
+    const over = await t.next('FAQ 하나 더요', [], 30000, { allowSystem: true });
+    assert.equal(over.system, true);
+    assert.equal(over.code, 'budget');
+    assert.match(await watch, /BUDGET REACHED \(perTesterDailyTurns 1\/1\)/);
+    t.close();
+  } finally {
+    writeFileSync(cfgFile, original);
+  }
 });
 
 test('every sub-session turn is logged with its time and tools', () => {

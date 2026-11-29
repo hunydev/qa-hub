@@ -79,7 +79,7 @@ export async function supervisorMcp(inst) {
     },
   };
 
-  const server = new Server({ name: 'qa-hub', version: '0.1.6' }, { capabilities: { tools: {} } });
+  const server = new Server({ name: 'qa-hub', version: '0.1.7' }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const h = handlers[req.params.name];

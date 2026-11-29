@@ -19,7 +19,8 @@
 //   POST /api/questions                   { id, clientId, tester, question, context }         daemon
 //   PATCH /api/questions/:id              { status, decision, note, testerMessage, decidedBy } daemon|admin
 //   GET  /api/messages?clientId=          chat history (testers: their own)                  tester+
-//   GET  /api/admin/overview              dashboard data                                      daemon|admin
+//   GET  /api/admin/overview              dashboard data (+ usage metrics)                    daemon|admin
+//   PUT  /api/metrics                     sub-session usage published by the local runtime    daemon
 //   POST /api/shots                       upload a chat image (body = image)                  tester+
 //   GET  /shots/:key                      capture image (unguessable key)
 //   GET  /ws                              WebSocket → Relay
@@ -58,7 +59,7 @@ async function route(req, env, url) {
   const notify = (to, msg) => relay.fetch('https://relay/send', { method: 'POST', body: JSON.stringify({ to, msg }) });
 
   if (p === '/ws') return relay.fetch(req);
-  if (p === '/api/health') return json({ ok: true, version: '0.1.6' });
+  if (p === '/api/health') return json({ ok: true, version: '0.1.7' });
 
   const shot = p.match(/^\/shots\/([\w-]{10,80})$/);
   if (shot && req.method === 'GET') {
@@ -285,11 +286,25 @@ async function route(req, env, url) {
     return json(results.reverse().map((m) => ({ ...m, shots: JSON.parse(m.shots) })));
   }
 
+  // ---------------- usage metrics (published by the local runtime) ----------------
+  if (p === '/api/metrics' && req.method === 'PUT') {
+    const deny = need(isDaemon);
+    if (deny) return deny;
+    await DB.prepare(
+      `INSERT INTO hub_content (key, value, updated_at) VALUES ('metrics', ?, ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    )
+      .bind(JSON.stringify(await body()), now())
+      .run();
+    await notify('admins', { type: 'changed', what: 'metrics' });
+    return json({ ok: true });
+  }
+
   // ---------------- admin overview ----------------
   if (p === '/api/admin/overview' && req.method === 'GET') {
     const deny = need(isDaemon || isAdmin);
     if (deny) return deny;
-    const [testers, progress, questions, tickets, status] = await Promise.all([
+    const [testers, progress, questions, tickets, status, metrics] = await Promise.all([
       DB.prepare(
         `SELECT t.client_id AS clientId, t.name, t.first_seen AS firstSeen, t.last_seen AS lastSeen,
            (SELECT COUNT(*) FROM messages m WHERE m.client_id = t.client_id AND m.role = 'tester') AS messages
@@ -299,6 +314,7 @@ async function route(req, env, url) {
       DB.prepare(`SELECT ${Q_COLS} FROM questions ORDER BY created_at DESC LIMIT 100`).all(),
       DB.prepare(`SELECT ${TICKET_COLS} FROM tickets ORDER BY created_at DESC`).all(),
       relay.fetch('https://relay/status').then((r) => r.json()),
+      DB.prepare("SELECT value FROM hub_content WHERE key = 'metrics'").first(),
     ]);
     return json({
       ...status,
@@ -306,6 +322,7 @@ async function route(req, env, url) {
       progress: progress.results,
       questions: questions.results,
       tickets: tickets.results,
+      metrics: metrics ? JSON.parse(metrics.value) : null,
     });
   }
 

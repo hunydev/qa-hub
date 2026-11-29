@@ -292,7 +292,7 @@ function connect() {
       if (m.type === 'welcome' || m.type === 'presence') setPresence(m.daemonOnline);
       else if (m.type === 'reply') {
         setAgentStatus(null);
-        addMessage(m.system ? 'system' : 'agent', m.code === 'queued' ? t('queued') : m.text);
+        addMessage(m.system ? 'system' : 'agent', ['queued', 'budget'].includes(m.code) ? t(m.code) : m.text);
         loadTickets().catch(() => {});
       } else if (m.type === 'echo') addMessage('tester', m.text, m.shots);
       else if (m.type === 'status') setAgentStatus(m.state);

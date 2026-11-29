@@ -12,6 +12,8 @@ import { loadContent, lintContent } from './lib/content.js';
 import { createKnowledge, knowledgeWarnings } from './lib/knowledge.js';
 import { waitForEvents, describe } from './lib/watch.js';
 import { summarize, reportMarkdown, ticketsCsv } from './lib/report.js';
+import { readTurns, summarize as usageOf, byDay, usageLine } from './lib/metrics.js';
+import { fmtDate } from './lib/time.js';
 
 const args = parseArgs(process.argv.slice(2));
 const [cmd, ...rest] = args._;
@@ -50,7 +52,8 @@ Running QA
                                  print events for the supervisor (one line each). --once exits after the first event (batch)
   questions                      open questions from sub-sessions
   answer ID --decision bug|intended|undecided --note "..." [--tester-message "..."] [--by human]
-  status                         overview for the developer
+  status                         overview for the developer (incl. sub-session usage today)
+  usage [--days 7] [--json]      sub-session turns, time, cost and failures per day and per tester
   ticket KEY STATE [--note "..."]   STATE: fix-ready | closed | open | reopened  (fix-ready asks the reporter to re-verify)
   report [--out FILE]            end-of-QA report (markdown)
   export [--format csv|md]       export tickets
@@ -123,8 +126,30 @@ async function main() {
       const i = await inst();
       const o = await overview(i);
       out(summarize(o));
+      const turns = readTurns(i.state('turns.jsonl'));
+      if (turns.length) out(usageLine(usageOf(turns, { day: fmtDate() }), i.config.subsession?.budget));
       const gaps = await createKnowledge(i).gaps();
       if (gaps.length) out(`Knowledge gaps: ${gaps.length} tester question(s) answered from the code — add them to the FAQ (qa-hub knowledge gaps)`);
+      return;
+    }
+    case 'usage': {
+      const i = await inst();
+      const turns = readTurns(i.state('turns.jsonl'));
+      const sessions = existsSync(i.state('sessions.json')) ? JSON.parse(await readFile(i.state('sessions.json'), 'utf8')) : {};
+      const names = Object.fromEntries(Object.entries(sessions).map(([id, s]) => [id, s.name]));
+      const days = byDay(turns, Number(args.days) || 7);
+      const today = usageOf(turns, { day: fmtDate(), names });
+      if (args.json) return out(JSON.stringify({ today, days, budget: i.config.subsession?.budget ?? null }, null, 2));
+      if (!turns.length) return out('no sub-session turns yet');
+      const sec = (ms) => `${Math.round(ms / 100) / 10}s`;
+      const amount = (x) => (x.costUsd ? `$${x.costUsd}` : `${x.tokens.toLocaleString('en')} tok`);
+      out('day         turns  failed  cost/tokens      median   p90   testers');
+      for (const d of days) out(`${d.day}  ${String(d.turns).padStart(5)}  ${String(d.failed).padStart(6)}  ${amount(d).padEnd(15)}  ${sec(d.msMedian).padStart(6)}  ${sec(d.msP90).padStart(5)}  ${d.testers}`);
+      if (today.testers.length) {
+        out(`\ntoday by tester${i.config.subsession?.budget ? ` (budget ${JSON.stringify(i.config.subsession.budget)})` : ''}`);
+        for (const x of today.testers) out(`  ${x.name.padEnd(12)} ${String(x.turns).padStart(3)} turns  ${amount(x).padEnd(14)} ${sec(x.msMedian)} median${x.failed ? `  ${x.failed} failed` : ''}`);
+      }
+      if (today.lastError) out(`\nlast failure: ${today.lastError}`);
       return;
     }
     case 'ticket': {

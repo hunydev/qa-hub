@@ -6,7 +6,17 @@
 qa-hub status
 ```
 prints: runtime connection, testers (online), pass/fail marks, open questions, tickets by state, `needs-spec` items, open tickets,
-and how many knowledge gaps are waiting.
+how many knowledge gaps are waiting, and **sub-session usage today** (turns, cost, reply time, failures).
+
+```bash
+qa-hub usage            # per day and per tester: turns, failures, cost (Claude) or tokens (Codex), median / p90 reply time
+```
+The developer page shows the same under "Sub-session usage today", with how many turns are running and waiting.
+
+Events that need you (they come through `qa-hub watch` like questions; repeats are muted):
+- `SUB-SESSION FAILED` — usually the runner's login expired or the CLI is missing: run `qa-hub doctor`, tell the developer.
+- `SLOW REPLY` — testers wait too long: lighter model, `effort: "low"`, or a higher `maxConcurrent`.
+- `BUDGET REACHED` — `subsession.budget` hit: ask the developer before raising it in `qa-hub.config.json`.
 When the developer asks "how is QA going?", run it and summarize in a few lines:
 what is failing, what is new since last time, what needs their decision (`needs-spec`, open questions).
 
@@ -37,3 +47,4 @@ each tester's conversation, case matrix.
 | Supervisor decisions | `.qa-hub/knowledge/decisions.md` (searched by sub-sessions); promoted ones in `.qa-hub/decisions-archive.md` |
 | Knowledge gaps | `.qa-hub/state/knowledge-gaps.jsonl` (local, gitignored) — `qa-hub knowledge gaps` |
 | Runtime log | the `qa-hub serve` output |
+| Sub-session turns (time, cost, tokens, tools, failures) | `.qa-hub/state/turns.jsonl` — `qa-hub usage` |

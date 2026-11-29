@@ -16,6 +16,9 @@ import { createKnowledge, GOOD_COVERAGE } from './lib/knowledge.js';
 import { createRunner } from './runners/index.js';
 import { createTracker } from './trackers/index.js';
 import { ticketBody, headings } from './trackers/format.js';
+import { readTurns, summarize, byDay, overBudget, liveConfig } from './lib/metrics.js';
+import { fmtDate } from './lib/time.js';
+import { CONFIG_FILE } from './lib/instance.js';
 
 export const SUB_TOOLS = ['search_knowledge', 'search_tickets', 'get_ticket', 'create_ticket', 'comment_ticket', 'ask_supervisor',
   'report_verification', 'note_knowledge_gap'];
@@ -106,10 +109,39 @@ export async function serve(inst) {
   const acquire = () => (running < max ? (running++, Promise.resolve()) : new Promise((r) => waiters.push(r)));
   const release = () => (waiters.length ? waiters.shift()() : running--);
 
+  // ---------------- usage: turn log, budget, alerts, metrics for the developer page ----------------
+  const turnsFile = inst.state('turns.jsonl');
+  const config = liveConfig(join(inst.dir, CONFIG_FILE), cfg); // budget edits apply without a restart
+  const budget = () => config().subsession?.budget ?? null;
+  const today = () => summarize(readTurns(turnsFile), { day: fmtDate(), names: Object.fromEntries(names) });
+  const alerted = new Map(); // alert key → last time, so the supervisor is not woken for every repeat
+  function alert(key, everyMs, ev) {
+    if (Date.now() - (alerted.get(key) ?? 0) < everyMs) return;
+    alerted.set(key, Date.now());
+    emit(ev);
+  }
+  const slowMs = duration(sup.slowTurn, 120000);
+  let publishTimer;
+  async function publishMetrics() {
+    clearTimeout(publishTimer);
+    await api.put('/api/metrics', { ...today(), running, queued: waiters.length, maxConcurrent: max, budget: budget(),
+      runner: runner.id, model: sub.model ?? null, updatedAt: new Date().toISOString() }).catch((e) => log('metrics publish failed:', e.message));
+  }
+  const publishSoon = () => {
+    clearTimeout(publishTimer);
+    publishTimer = setTimeout(publishMetrics, 3000);
+  };
+  setInterval(publishMetrics, 60000);
+  async function logTurn(entry) {
+    await appendFile(turnsFile, `${JSON.stringify({ at: new Date().toISOString(), runner: runner.id, model: sub.model ?? null, ...entry })}\n`).catch(() => {});
+    publishSoon();
+  }
+
   function enqueue(clientId, job) {
     const prev = queues.get(clientId) ?? Promise.resolve();
     const next = prev
       .then(async () => {
+        if (running >= max) status(clientId, 'waiting_turn'); // other testers' turns are using every slot
         await acquire();
         try {
           await job();
@@ -119,6 +151,9 @@ export async function serve(inst) {
       })
       .catch((err) => {
         log(`[${names.get(clientId) ?? clientId}] turn failed:`, err.message);
+        const error = err.message.split('\n')[0].slice(0, 200);
+        logTurn({ clientId, name: names.get(clientId), failed: true, error });
+        alert(`fail:${error.slice(0, 60)}`, 10 * 60000, { kind: 'turn_failed', tester: names.get(clientId), error });
         toRelay({ type: 'reply', clientId, name: names.get(clientId), system: true,
           text: lang === 'ko' ? '처리 중에 문제가 생겼어요. 잠시 후 다시 말씀해 주세요.' : 'Something went wrong. Please try again in a moment.' });
         status(clientId, 'idle');
@@ -154,10 +189,10 @@ export async function serve(inst) {
       },
     });
     sessions[clientId] = { sessionId: result.sessionId, runner: runner.id, name, updatedAt: new Date().toISOString() };
-    // turn metrics: time, cost (Claude reports USD; Codex reports tokens), tools — read by `qa-hub status` and evals
-    await appendFile(inst.state('turns.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), clientId, runner: runner.id, model: sub.model ?? null,
-      ms: Date.now() - started, costUsd: result.costUsd ?? null, ...(result.usage ?? {}), tools })}
-`).catch(() => {});
+    // turn metrics: time, cost (Claude reports USD; Codex reports tokens), tools — `qa-hub status`/`usage`, the developer page, evals
+    const ms = Date.now() - started;
+    await logTurn({ clientId, name, ms, costUsd: result.costUsd ?? null, ...(result.usage ?? {}), tools });
+    if (ms > slowMs) alert('slow', 10 * 60000, { kind: 'slow', tester: name, seconds: Math.round(ms / 1000) });
     await saveSessions();
     const text = result.text || (lang === 'ko' ? '(응답 없음)' : '(no reply)');
     log(`[${name}] → ${text.slice(0, 90).replace(/\n/g, ' ')}`);
@@ -179,6 +214,16 @@ export async function serve(inst) {
   function onChat({ clientId, name, text, shots }) {
     names.set(clientId, name);
     log(`[${name}] ← ${text.slice(0, 90).replace(/\n/g, ' ')}${shots.length ? ` (+${shots.length} image)` : ''}`);
+    const over = overBudget(today(), budget(), clientId);
+    if (over) {
+      // config.subsession.budget reached: say so, keep the message in the hub history, tell the supervisor once a day
+      log(`[${name}] over budget (${over.limit} ${over.used}/${over.max})`);
+      toRelay({ type: 'reply', clientId, name, system: true, code: 'budget',
+        text: lang === 'ko' ? '오늘 QA 에이전트 사용 한도에 도달했어요. 개발 담당에게 알렸어요.' : 'The QA agent reached today\'s usage limit. The developer has been told.' });
+      alert(`budget:${over.limit}:${over.limit === 'dailyUsd' ? '' : clientId}:${fmtDate()}`, 24 * 3.6e6,
+        { kind: 'budget', tester: name, limit: over.limit, used: over.used, max: over.max });
+      return;
+    }
     enqueue(clientId, async () => {
       const files = await Promise.all(shots.map(downloadShot));
       let msg = `[Tester: ${name}]\n${text || '(image only, no text)'}`;
@@ -348,6 +393,7 @@ export async function serve(inst) {
     },
     'GET /overview': () => api.get('/api/admin/overview'),
     'GET /info': () => ({ runner: runner.id, tracker: tracker.id, relay: ws?.readyState === 1, pending: pending.size, seq, boot }),
+    'GET /metrics': () => ({ today: today(), days: byDay(readTurns(turnsFile), 14), running, queued: waiters.length, maxConcurrent: max, budget: budget() }),
   };
 
   const server = createServer(async (req, res) => {
@@ -383,4 +429,5 @@ export async function serve(inst) {
   kb.stats().then((k) => log(`knowledge: ${k.chunks} chunks from ${k.files} files (${Object.entries(k.bySource).map(([s, n]) => `${s} ${n}`).join(', ')})`));
   if (pending.size) log(`${pending.size} open question(s) waiting for the supervisor`);
   connect();
+  publishSoon();
 }

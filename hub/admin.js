@@ -3,7 +3,10 @@ import { $, $$, store, esc, md, api, connectRelay, t, setLang, applyI18n, applyT
 
 const L = {
   en: {
-    needsYou: 'Needs your decision', tickets: 'Tickets', testers: 'Testers', progress: 'Case progress',
+    needsYou: 'Needs your decision', tickets: 'Tickets', testers: 'Testers', progress: 'Case progress', usage: 'Sub-session usage today',
+    noUsage: 'No usage yet (qa-hub serve publishes it every minute).', turns: (n) => `${n} turns`, failedN: (n) => `${n} failed`,
+    reply: (a, b) => `reply ${a}s median · ${b}s p90`, slots: (r, m, q) => `${r}/${m} running${q ? ` · ${q} waiting` : ''}`, ofBudget: (b) => ` of $${b}`,
+    costToday: (c) => ` · today $${c}`, tokens: (n) => `${n} tokens`,
     runtimeOn: 'local runtime connected', runtimeOff: 'local runtime offline — answers and state changes wait for it',
     nothing: 'Nothing waiting for you.', question: 'question', needsSpec: 'spec decision',
     summary: (d) => `${d.testers} testers (${d.online} online) · cases ${d.done}/${d.total} · failed ${d.fail} · open tickets ${d.open}`,
@@ -16,7 +19,10 @@ const L = {
     offlineAction: 'The local runtime is offline: the state changes here, but the reporter is not asked to re-check and GitHub is not updated. Change it after the runtime is back.',
   },
   ko: {
-    needsYou: '결정이 필요한 것', tickets: '티켓', testers: '테스터', progress: '케이스 진행',
+    needsYou: '결정이 필요한 것', tickets: '티켓', testers: '테스터', progress: '케이스 진행', usage: '서브 세션 사용량 (오늘)',
+    noUsage: '아직 사용량이 없어요 (qa-hub serve가 1분마다 보내요).', turns: (n) => `${n}턴`, failedN: (n) => `실패 ${n}`,
+    reply: (a, b) => `응답 중앙 ${a}초 · p90 ${b}초`, slots: (r, m, q) => `처리 중 ${r}/${m}${q ? ` · 대기 ${q}` : ''}`, ofBudget: (b) => ` / 한도 $${b}`,
+    costToday: (c) => ` · 오늘 $${c}`, tokens: (n) => `토큰 ${n}`,
     runtimeOn: '로컬 런타임 연결됨', runtimeOff: '로컬 런타임 꺼짐 — 답과 상태 변경이 대기해요',
     nothing: '지금 기다리는 일이 없어요.', question: '질문', needsSpec: '명세 결정',
     summary: (d) => `테스터 ${d.testers}명 (접속 ${d.online}) · 케이스 ${d.done}/${d.total} · 실패 ${d.fail} · 열린 티켓 ${d.open}`,
@@ -98,10 +104,26 @@ function render() {
   const cases = state.hub.cases ?? [];
   const ppl = people();
   const marks = (s) => d.progress.filter((p) => s.includes(p.status)).length;
+  const m = d.metrics;
   $('#summary').textContent = l('summary', {
     testers: ppl.length, online: ppl.filter((p) => p.online).length, done: marks(['pass', 'fail', 'blocked']),
     total: cases.length * Math.max(1, ppl.length), fail: marks(['fail']), open: d.tickets.filter(OPEN).length,
-  });
+  }) + (m?.costUsd ? l('costToday', m.costUsd) : '');
+
+  // sub-session usage (published by qa-hub serve)
+  const sec = (ms) => Math.round((ms ?? 0) / 100) / 10;
+  const amount = (x) => (x.costUsd ? `$${x.costUsd}` : x.tokens ? l('tokens', x.tokens.toLocaleString()) : '');
+  const parts = (...xs) => xs.filter(Boolean).join(' · ');
+  $('#usage-count').textContent = m?.turns || '';
+  $('#usage').innerHTML = !m
+    ? `<li class="empty">${l('noUsage')}</li>`
+    : [
+      `<li class="row"><span class="dot ${m.failed ? 'fail' : 'on'}"></span><span class="grow">${parts(l('turns', m.turns), amount(m) && amount(m) + (m.budget?.dailyUsd ? l('ofBudget', m.budget.dailyUsd) : ''), l('reply', sec(m.msMedian), sec(m.msP90)))}</span>
+        <span class="meta">${l('slots', m.running ?? 0, m.maxConcurrent ?? '?', m.queued ?? 0)}</span></li>`,
+      m.failed ? `<li class="row"><span class="dot fail"></span><span class="grow">${l('failedN', m.failed)}: ${esc(m.lastError ?? '')}</span></li>` : '',
+      ...(m.testers ?? []).map((x) => `<li class="row"><span class="dot off"></span><span class="grow">${esc(x.name)}</span>
+        <span class="meta">${parts(l('turns', x.turns), amount(x), `${sec(x.msMedian)}s`, x.failed && l('failedN', x.failed))}</span></li>`),
+    ].join('');
   $('#runtime').textContent = d.daemonOnline ? l('runtimeOn') : l('runtimeOff');
   $('#runtime-dot').className = `dot ${d.daemonOnline ? 'on' : 'off'}`;
   const sel = (kind, id) => (state.sel?.kind === kind && state.sel.id === id ? 'sel' : '');

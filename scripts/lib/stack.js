@@ -106,7 +106,7 @@ export async function startStack(o = {}) {
     const d1 = wrangler(`d1 execute qa-hub-huddle --local --file schema.sql --config wrangler.jsonc --persist-to "${persist}"`);
     const code = await new Promise((r) => d1.on('close', r));
     if (code !== 0) throw new Error(`d1 execute failed:\n${logs.wrangler}`);
-    wrangler(`dev --config wrangler.jsonc --ip 127.0.0.1 --port ${port} --persist-to "${persist}"`);
+    wrangler(`dev --config wrangler.jsonc --ip ${o.ip ?? '127.0.0.1'} --port ${port} --persist-to "${persist}"`);
     await until('wrangler dev', async () => (await fetch(`${api}/api/health`)).ok && daemonOk(), 180000).catch((e) => {
       throw new Error(`${e.message}\n${logs.wrangler.slice(-3000)}`);
     });

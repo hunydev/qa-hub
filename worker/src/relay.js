@@ -195,7 +195,7 @@ export class Relay extends DurableObject {
       const text = String(msg.text ?? '').slice(0, 20000);
       const role = msg.system ? 'system' : 'agent';
       await this.log(msg.clientId, String(msg.name ?? ''), role, text, []);
-      this.toTester(msg.clientId, { type: 'reply', text, system: Boolean(msg.system) });
+      this.toTester(msg.clientId, { type: 'reply', text, system: Boolean(msg.system), ...(msg.code ? { code: String(msg.code) } : {}) });
       this.toAdmins({ type: 'live', clientId: msg.clientId, name: msg.name ?? '', role, text, shots: [] });
     } else if (msg.type === 'status') {
       const m = { type: 'status', clientId: msg.clientId, state: msg.state, detail: msg.detail ?? '' };
