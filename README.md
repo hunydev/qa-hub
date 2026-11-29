@@ -1,71 +1,96 @@
 # qa-hub
 
-> **Your coding agent runs human QA.** Testers talk, agents write the tickets, and the agent that built the project supervises.
+**AI takes the reports from your human testers and turns them into bug tickets.**
+Testers try your app and say in a chat what looks wrong. Finding the cause and writing the ticket is the AI's job.
 
-You built something with Claude Code or Codex. Now real people need to test it.
-qa-hub is a harness your agent reads and follows to:
+[한국어](README.ko.md)
 
-1. **Set up a hub** for testers — a guide, test cases to tick off, team progress, and a chat (Cloudflare Worker + GitHub Pages or Worker-hosted).
-2. **Write the test content** from the code it knows — the spec (expected behavior), areas, test cases.
-3. **Run a sub-session per tester** — a lightweight agent that reads the code and the spec, asks follow-up questions,
-   searches a local knowledge base (spec, FAQ, known issues, code map, past decisions, synonyms) first, looks at screenshots
-   testers paste or attach, merges duplicates, and files tickets (GitHub Issues or the hub's own board).
-4. **Supervise** — questions the spec and past decisions cannot answer come back to your agent while you keep working;
-   it decides or asks you, and the decision is added to the knowledge base. Questions sub-sessions had to answer
-   from the code are collected as FAQ candidates.
-5. **Close the loop** — mark a fix ready, the reporter re-checks, the ticket is verified or reopened.
+## When you'd use it
 
-```
- testers ── hub (guide · cases · progress · chat · screenshots) ── developer view
-              │ HTTPS / WebSocket
-              ▼
-   Cloudflare Worker ── D1 (content, progress, chat, questions, tickets) · KV (images) · Durable Object (relay)
-              ▲ one outbound WebSocket — no inbound ports
-              │
-   developer's PC: qa-hub serve
-      ├─ sub-session per tester: claude -p | codex exec   (read-only + knowledge search + ticket tools)
-      ├─ knowledge base: .qa-hub/knowledge/ + spec + cases (local BM25, decisions appended automatically)
-      ├─ question box  ──events──▶  your agent (supervisor): qa-hub watch / answer
-      └─ tracker: GitHub Issues | builtin
-```
+You built a service and now want a few colleagues or friends to test it. It usually goes like this:
 
-## Use it
+- Tester: "The booking time looks wrong."
+- You: "Which screen? What time did you pick? Do you have a screenshot?" … you ask, reproduce, dig through the code, write the issue.
+- After the fix, you find that tester again and ask them to check once more.
 
-Tell your agent, in your project:
+With just five testers that eats your day. **qa-hub hands this middle part to AI.**
+
+## How it works
+
+<p align="center"><img src="docs/assets/flow.svg" alt="The qa-hub flow: set up, report, find the cause, ticket, question, re-check" width="960"></p>
+
+There are three parts:
+
+- **Tester**: the person testing. They open the **test site** in a browser.
+- **QA agent**: an AI, one per tester. It chats with the tester, finds the cause and writes the ticket.
+- **Your agent**: the Claude Code or Codex you already use. It sets qa-hub up and answers what the QA agents don't know.
+
+Say you're testing a meeting-room booking app:
+
+1. **Set up**: you tell your agent "set up QA". It reads your code, writes the test steps and a short guide, and opens
+   the test site. **Your service's code is not changed.**
+2. **Report**: a tester follows the steps on the test site and writes in the chat:
+   > I booked room B for 14:00–15:00 but it shows 05:00–06:00. (screenshot attached)
+3. **Find the cause**: the QA agent asks back if it needs to, then reads the code and points at the cause:
+   "The function that shows the time uses UTC instead of local time."
+4. **Ticket**: it files a bug ticket (QA-3) with the steps and the cause. When another tester describes the same problem
+   in other words, it's added to QA-3 instead of becoming a new ticket.
+5. **Question**: when a tester asks something nobody decided ("How do I book a weekly meeting?"), the QA agent doesn't
+   guess. It asks your agent, which decides or asks you. The answer is remembered, so the next tester gets it right away.
+6. **Re-check**: when you push the fix, the tester who reported it gets "Fixed — please check again". If it works,
+   the ticket is marked verified; if not, it's reopened.
+
+What's left for you: **logging in, approving what gets created, answering questions, fixing bugs.**
+
+## What runs where
+
+From where you sit, almost everything runs on your PC and there's one hub outside. The diagram walks through steps 1–6 above and shows where each one goes.
+
+<p align="center"><img src="docs/assets/architecture.svg" alt="qa-hub as you run it: you, your agent, the project folder, qa-hub serve and the QA agents on your PC; the QA hub and optional GitHub Issues outside" width="960"></p>
+
+- **Your PC** holds your agent, the QA agents (AI) and the project folder. All you keep running is `qa-hub serve`.
+  It opens one connection outward and receives messages over it, so you open no inbound ports.
+- **QA hub** (Cloudflare, free plan is fine): the test site testers open, and where chat, progress, tickets and
+  screenshots are kept. Your agent creates it once. The test site can also live on GitHub Pages.
+- **GitHub Issues** (optional) only if you want tickets as issues.
+- QA agents only read your code. Fixing is up to you and your agent.
+
+For what runs inside Cloudflare, see [Features and architecture](docs/details.md).
+
+## Get started
+
+You need Node 22+, a Cloudflare account (the free plan is fine) and Claude Code or Codex.
+
+In the project you want tested, tell your agent:
 
 > Read https://github.com/hunydev/qa-hub/blob/main/AGENTS.md and set up QA for this project.
 
-It clones the harness, asks you a few questions, and walks through [`guide/`](guide/). You do the logins
-(Cloudflare, GitHub, the agent CLI) and approve what gets created.
+It asks you a few questions and follows [`guide/`](guide/) step by step. Trying it for the first time? Practice on
+[Huddle](examples/README.md), a small example app with planted bugs.
 
-Claude Code users can also install it as a plugin: `/plugin marketplace add hunydev/qa-hub` → `/plugin install qa-hub`.
-
-## Supported agents
-
-| | Supervisor | Sub-session runner |
-|---|---|---|
-| Claude Code (desktop, CLI) | ✅ woken by background `qa-hub watch` | ✅ `claude -p` |
-| Codex (CLI) | ✅ wait-loop or manual (not woken by background work; see sandbox notes) | ✅ `codex exec` |
-| ChatGPT desktop (Codex) | expected to work like Codex, not verified | uses the Codex CLI |
-
-Supervisor and sub-sessions can be different agents. Each runs on the operator's own login (subscription or API key);
-qa-hub never provides or proxies a login. Sub-sessions handle other people's requests with your account — check your plan's terms and limits.
-
-## Requirements
-
-Node 22+, a Cloudflare account (free plan is fine), `claude` or `codex` CLI, `gh` for GitHub features.
-Windows ARM64: run wrangler in WSL.
-
-## Repository
-
-| Path | |
+| Your agent | Support |
 |---|---|
-| [`AGENTS.md`](AGENTS.md), [`guide/`](guide/) | instructions for the agent, phase by phase |
-| `runtime/` | `qa-hub` CLI and local runtime (`serve`, runners, trackers, MCP servers) |
-| `worker/` | Cloudflare Worker + D1 schema |
-| `hub/` | static hub app (tester + developer views, en/ko) |
-| `templates/instance/` | what `qa-hub init` creates in your project (`.qa-hub/`) |
-| [`examples/`](examples/) | Huddle — a small project with planted bugs, for a full rehearsal |
-| [`docs/design.md`](docs/design.md) | design (Korean) |
+| Claude Code (desktop, CLI) | ✅ |
+| Codex (CLI) | ✅ |
+| ChatGPT desktop (Codex) | expected to work, not verified yet |
 
-Status: v0.1, early. See [README.ko.md](README.ko.md) for Korean.
+QA agents run on your own Claude or Codex account, so they handle other people's (testers') requests with it.
+Check your plan's terms and usage limits.
+
+## How well it works
+
+We planted 8 bugs in the example app and ran 21 scripted tester conversations:
+- Claude Haiku: all 21 passed. It found the cause of all 8 bugs and merged reworded duplicates into one ticket.
+  A reply usually takes 11 seconds; the whole run cost about $0.09.
+- Codex: all 21 passed.
+- 20 testers writing at the same moment were all handled with no failures.
+
+Full results: [evals/](evals/README.md).
+
+## Learn more
+
+- [Features and architecture](docs/details.md): feature list, diagram, commands, repository layout
+- [Design notes](docs/design.md) (Korean)
+- [Instructions for the agent](AGENTS.md), [step-by-step guide](guide/)
+
+Status: v0.1.10, early. MIT license.

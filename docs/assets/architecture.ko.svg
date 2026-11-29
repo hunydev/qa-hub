@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 550" width="960" height="550" role="img" aria-label="qa-hub 구성 (개발자 입장)">
+<title>qa-hub 구성 (개발자 입장)</title>
+<style>
+  :root { --bg: #f6f6f4; --panel: #ffffff; --zone: #eeeeea; --line: #d3d3ce; --ink: #1b1b1f; --mute: #6a6a72; --accent: #2f5bd3; --hl: #e9eefb }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141416; --panel: #1d1d21; --zone: #19191c; --line: #3a3a40; --ink: #ececef; --mute: #a3a3ab; --accent: #7c9cff; --hl: #1b2440 } }
+  text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans KR", "Malgun Gothic", sans-serif; fill: var(--ink) }
+  .bg { fill: var(--bg) }
+  .zone rect { fill: var(--zone); stroke: var(--line); stroke-dasharray: 4 4 }
+  .zt { font-size: 13px; font-weight: 700; fill: var(--mute); letter-spacing: .02em }
+  .box rect { fill: var(--panel); stroke: var(--line) }
+  .box.hl rect { fill: var(--hl); stroke: var(--accent) }
+  .bt { font-size: 17px; font-weight: 650 }
+  .bs { font-size: 13px; fill: var(--mute) }
+  .arrows path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: 1; stroke-linecap: round }
+  .ghost path { fill: none; stroke: var(--line); stroke-width: 1.6 }
+  .arrows .ring { fill: none; stroke: var(--accent); stroke-width: 2 }
+  .arrows path.ro { stroke-dasharray: .04 .03; animation: none !important }
+  .legend text { font-size: 13px; fill: var(--mute) }
+  .legend path { fill: none; stroke: var(--accent); stroke-width: 2.4 } .legend path.ro { stroke: var(--mute); stroke-width: 1.6; stroke-dasharray: 4 4 }
+  .cap { opacity: 0 }
+  .ct { font-size: 16px; font-weight: 600 }
+  .ct.cs { font-weight: 400; font-size: 14px; fill: var(--mute) }
+  .num { font-size: 16px; font-weight: 700; fill: var(--accent) }
+  .capbar { fill: var(--panel); stroke: var(--line) }
+  #a path { fill: var(--accent) }
+  
+  @keyframes on { 0% { opacity: 0 } 0.67% { opacity: 1 } 15.67% { opacity: 1 } 17.00% { opacity: 0 } 100% { opacity: 0 } }
+  @keyframes draw { 0% { stroke-dashoffset: 1 } 5.83% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 0 } }
+  @keyframes cap { 0% { opacity: 0 } 1.00% { opacity: 1 } 15.67% { opacity: 1 } 16.67% { opacity: 0 } 100% { opacity: 0 } }
+  @keyframes dot { 0% { fill: var(--line) } 0.83% { fill: var(--accent) } 15.83% { fill: var(--accent) } 16.67% { fill: var(--line) } 100% { fill: var(--line) } }
+  .s0 { animation: on 20.4s linear 0s infinite both }
+  .s0 path { animation: draw 20.4s ease-out 0s infinite both }
+  .c0 { animation: cap 20.4s linear 0s infinite both }
+  .d0 { animation: dot 20.4s linear 0s infinite both }
+  .s1 { animation: on 20.4s linear 3.4s infinite both }
+  .s1 path { animation: draw 20.4s ease-out 3.4s infinite both }
+  .c1 { animation: cap 20.4s linear 3.4s infinite both }
+  .d1 { animation: dot 20.4s linear 3.4s infinite both }
+  .s2 { animation: on 20.4s linear 6.8s infinite both }
+  .s2 path { animation: draw 20.4s ease-out 6.8s infinite both }
+  .c2 { animation: cap 20.4s linear 6.8s infinite both }
+  .d2 { animation: dot 20.4s linear 6.8s infinite both }
+  .s3 { animation: on 20.4s linear 10.2s infinite both }
+  .s3 path { animation: draw 20.4s ease-out 10.2s infinite both }
+  .c3 { animation: cap 20.4s linear 10.2s infinite both }
+  .d3 { animation: dot 20.4s linear 10.2s infinite both }
+  .s4 { animation: on 20.4s linear 13.6s infinite both }
+  .s4 path { animation: draw 20.4s ease-out 13.6s infinite both }
+  .c4 { animation: cap 20.4s linear 13.6s infinite both }
+  .d4 { animation: dot 20.4s linear 13.6s infinite both }
+  .s5 { animation: on 20.4s linear 17s infinite both }
+  .s5 path { animation: draw 20.4s ease-out 17s infinite both }
+  .c5 { animation: cap 20.4s linear 17s infinite both }
+  .d5 { animation: dot 20.4s linear 17s infinite both }
+  @media (prefers-reduced-motion: reduce) { .arrows, .arrows path, .cap { animation: none !important } .arrows { opacity: 1 } .arrows path { stroke-dashoffset: 0 } .c0 { opacity: 1 } }
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<rect class="bg" width="960" height="550" rx="14"/>
+<g class="zone"><rect x="20" y="40" width="688" height="392" rx="14"/><text class="zt" x="34" y="64">내 PC</text></g>
+<g class="zone"><rect x="724" y="40" width="216" height="392" rx="14"/><text class="zt" x="738" y="64">바깥 · CLOUDFLARE</text></g>
+<g class="ghost"><path d="M216 108 H272"/><path d="M362 148 V214"/><path d="M452 116 H744"/><path d="M768 148 L672 214"/><path d="M588 278 V344"/><path d="M508 360 L436 278"/><path d="M608 344 V278"/><path d="M688 228 L788 148"/><path d="M688 256 H744"/><path d="M508 226 L440 148"/><path d="M272 124 H216"/><path d="M452 134 L520 214"/><path d="M452 252 H508"/></g>
+<g class="box"><rect x="36" y="84" width="180" height="64" rx="10"/><text class="bt" x="52" y="114">나 (개발자)</text><text class="bs" x="52" y="136">답하기 · 고치기</text></g>
+<g class="box"><rect x="272" y="84" width="180" height="64" rx="10"/><text class="bt" x="288" y="114">개발 에이전트</text><text class="bs" x="288" y="136">Claude Code · Codex</text></g>
+<g class="box"><rect x="272" y="214" width="180" height="64" rx="10"/><text class="bt" x="288" y="244">프로젝트 폴더</text><text class="bs" x="288" y="266">코드 + .qa-hub/</text></g>
+<g class="box"><rect x="508" y="214" width="180" height="64" rx="10"/><text class="bt" x="524" y="244">qa-hub serve</text><text class="bs" x="524" y="266">켜 두기만 하면 돼요</text></g>
+<g class="box hl"><rect x="508" y="344" width="180" height="64" rx="10"/><text class="bt" x="524" y="374">QA 에이전트 ×N</text><text class="bs" x="524" y="396">테스터 한 명에 하나</text></g>
+<g class="box"><rect x="744" y="84" width="180" height="64" rx="10"/><text class="bt" x="760" y="114">QA 허브</text><text class="bs" x="760" y="136">테스트 사이트 · 채팅 · 티켓</text></g>
+<g class="box"><rect x="744" y="214" width="180" height="64" rx="10"/><text class="bt" x="760" y="244">GitHub Issues</text><text class="bs" x="760" y="266">티켓을 여기 둘 때 (선택)</text></g>
+<g class="arrows s0"><rect class="ring" x="33" y="81" width="186" height="70" rx="12"/><rect class="ring" x="269" y="81" width="186" height="70" rx="12"/><rect class="ring" x="269" y="211" width="186" height="70" rx="12"/><rect class="ring" x="741" y="81" width="186" height="70" rx="12"/><path d="M216 108 H272" pathLength="1" marker-end="url(#a)"/><path d="M362 148 V214" pathLength="1" marker-end="url(#a)"/><path d="M452 116 H744" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s1"><rect class="ring" x="741" y="81" width="186" height="70" rx="12"/><rect class="ring" x="505" y="211" width="186" height="70" rx="12"/><path d="M768 148 L672 214" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s2"><rect class="ring" x="505" y="211" width="186" height="70" rx="12"/><rect class="ring" x="505" y="341" width="186" height="70" rx="12"/><rect class="ring" x="269" y="211" width="186" height="70" rx="12"/><path d="M588 278 V344" pathLength="1" marker-end="url(#a)"/><path class="ro" d="M508 360 L436 278" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s3"><rect class="ring" x="505" y="341" width="186" height="70" rx="12"/><rect class="ring" x="505" y="211" width="186" height="70" rx="12"/><rect class="ring" x="741" y="81" width="186" height="70" rx="12"/><rect class="ring" x="741" y="211" width="186" height="70" rx="12"/><path d="M608 344 V278" pathLength="1" marker-end="url(#a)"/><path d="M688 228 L788 148" pathLength="1" marker-end="url(#a)"/><path d="M688 256 H744" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s4"><rect class="ring" x="505" y="341" width="186" height="70" rx="12"/><rect class="ring" x="505" y="211" width="186" height="70" rx="12"/><rect class="ring" x="269" y="81" width="186" height="70" rx="12"/><rect class="ring" x="33" y="81" width="186" height="70" rx="12"/><path d="M608 344 V278" pathLength="1" marker-end="url(#a)"/><path d="M508 226 L440 148" pathLength="1" marker-end="url(#a)"/><path d="M272 124 H216" pathLength="1" marker-end="url(#a)"/><path d="M216 108 H272" pathLength="1" marker-end="url(#a)"/><path d="M452 134 L520 214" pathLength="1" marker-end="url(#a)"/><path d="M588 278 V344" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s5"><rect class="ring" x="33" y="81" width="186" height="70" rx="12"/><rect class="ring" x="269" y="81" width="186" height="70" rx="12"/><rect class="ring" x="269" y="211" width="186" height="70" rx="12"/><rect class="ring" x="505" y="211" width="186" height="70" rx="12"/><rect class="ring" x="741" y="81" width="186" height="70" rx="12"/><path d="M216 108 H272" pathLength="1" marker-end="url(#a)"/><path d="M362 148 V214" pathLength="1" marker-end="url(#a)"/><path d="M452 252 H508" pathLength="1" marker-end="url(#a)"/><path d="M688 228 L788 148" pathLength="1" marker-end="url(#a)"/></g>
+<g class="legend"><path d="M40 366 H74" marker-end="url(#a)"/><text x="86" y="371">지금 단계</text><path class="ro" d="M40 394 H74"/><text x="86" y="399">읽기만 해요</text></g>
+<rect class="capbar" x="30" y="456" width="900" height="70" rx="10"/>
+<g class="cap c0"><text class="num" x="54" y="486">1</text><text class="ct" x="84" y="486">준비</text><text class="ct cs" x="84" y="510">내가 개발 에이전트에게 “QA 준비해 줘”. 코드를 읽고 .qa-hub/에 테스트 항목과 안내를 쓴 뒤 허브에 올려요</text></g>
+<g class="cap c1"><text class="num" x="54" y="486">2</text><text class="ct" x="84" y="486">제보</text><text class="ct cs" x="84" y="510">테스터가 허브에 남긴 말은 qa-hub serve가 열어 둔 연결 하나로 내 PC에 들어와요</text></g>
+<g class="cap c2"><text class="num" x="54" y="486">3</text><text class="ct" x="84" y="486">원인 찾기</text><text class="ct cs" x="84" y="510">serve가 그 테스터를 맡은 QA 에이전트에게 넘기고, QA 에이전트는 프로젝트 폴더를 읽기만 하며 원인을 찾아요</text></g>
+<g class="cap c3"><text class="num" x="54" y="486">4</text><text class="ct" x="84" y="486">티켓</text><text class="ct cs" x="84" y="510">QA 에이전트가 쓴 티켓은 허브의 티켓 보드에, 설정했다면 GitHub Issues에 올라가요</text></g>
+<g class="cap c4"><text class="num" x="54" y="486">5</text><text class="ct" x="84" y="486">질문</text><text class="ct cs" x="84" y="510">정해 둔 적 없는 건 개발 에이전트에게 묻고, 개발 에이전트가 모르면 나에게 물어요. 답은 같은 길로 돌아가요</text></g>
+<g class="cap c5"><text class="num" x="54" y="486">6</text><text class="ct" x="84" y="486">재확인</text><text class="ct cs" x="84" y="510">고친 커밋을 serve가 알아채면, 허브가 제보한 테스터에게 다시 확인을 부탁해요</text></g>
+<circle class="d0" cx="824" cy="481" r="4"/><circle class="d1" cx="840" cy="481" r="4"/><circle class="d2" cx="856" cy="481" r="4"/><circle class="d3" cx="872" cy="481" r="4"/><circle class="d4" cx="888" cy="481" r="4"/><circle class="d5" cx="904" cy="481" r="4"/>
+</svg>
