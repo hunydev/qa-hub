@@ -34,7 +34,9 @@
     "runner": "claude",
     "model": "haiku",
     "effort": null,
-    "maxConcurrent": 3
+    "maxConcurrent": 3,
+    "turnTimeout": "10m",
+    "budget": { "perTesterDailyTurns": 200 }
   },
   "local": { "controlPort": 4700 }
 }

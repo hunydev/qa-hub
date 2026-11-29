@@ -5,10 +5,10 @@
 //                                         ├ tickets via tracker (github | builtin)
 //                                         └ control API 127.0.0.1 (CLI, MCP servers) + event stream for the supervisor
 import { createServer } from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { HARNESS, log, duration } from './lib/util.js';
 import { hubApi } from './lib/api.js';
 import { loadContent, renderSubsessionPrompt } from './lib/content.js';
@@ -20,6 +20,7 @@ import { readTurns, summarize, byDay, overBudget, liveConfig } from './lib/metri
 import { fmtDate } from './lib/time.js';
 import { CONFIG_FILE } from './lib/instance.js';
 import { createFixWatch } from './lib/fixwatch.js';
+import { redactor, ticketKeyError, canVerify } from './lib/guard.js';
 
 export const SUB_TOOLS = ['search_knowledge', 'search_tickets', 'get_ticket', 'create_ticket', 'comment_ticket', 'ask_supervisor',
   'report_verification', 'note_knowledge_gap'];
@@ -37,9 +38,9 @@ export async function serve(inst) {
   const api = hubApi(inst);
   const runner = createRunner(sub);
   const tracker = createTracker(inst, api);
-  const content = await loadContent(inst);
+  let content = await loadContent(inst);
   const lang = content.language;
-  const areaName = Object.fromEntries(content.areas.map((a) => [a.label, a.name]));
+  let areaName = Object.fromEntries(content.areas.map((a) => [a.label, a.name]));
   const kb = createKnowledge(inst);
 
   const shotsDir = inst.state('shots');
@@ -48,6 +49,40 @@ export async function serve(inst) {
   await mkdir(mcpDir, { recursive: true });
   const promptFile = inst.state('subsession-prompt.md');
   await writeFile(promptFile, await renderSubsessionPrompt(inst, content, runner.id));
+  // spec, cases and knowledge edits (e.g. a decision promoted into the spec) reach new turns without a restart.
+  // Codex reads the instructions only when a session starts, so a resumed Codex session keeps its first version.
+  let promptAt = Date.now();
+  async function refreshPrompt() {
+    if (Date.now() - promptAt < 30000) return;
+    promptAt = Date.now();
+    try {
+      content = await loadContent(inst);
+      areaName = Object.fromEntries(content.areas.map((a) => [a.label, a.name]));
+      await writeFile(promptFile, await renderSubsessionPrompt(inst, content, runner.id));
+    } catch (e) {
+      log('content reload failed (keeping the previous version):', e.message);
+    }
+  }
+
+  // Files a sub-session must never read, enforced by the runner where it can (Claude: Read deny rules).
+  // Paths are relative to the project root (the sub-session's working directory).
+  const instName = basename(inst.dir);
+  const DENY = [`./${instName}/state/**/secrets.json`, `./${instName}/state/secrets.json`, `./${instName}/state/control.json`,
+    './**/.env', './**/.env.*', './**/.dev.vars'];
+  // Whatever a sub-session writes (replies, tickets, comments, questions) is scrubbed of the instance's secret values,
+  // so a tester who talks the model into reading them still never receives them. Read from disk: `infra secrets
+  // --rotate` may change them while serve runs.
+  let controlToken = '';
+  const secretValues = () => {
+    let file = {};
+    try {
+      file = JSON.parse(readFileSync(inst.state('secrets.json'), 'utf8'));
+    } catch {
+      /* no secrets yet */
+    }
+    return [...Object.values(inst.secrets), ...Object.values(file), controlToken];
+  };
+  const redact = redactor(secretValues);
 
   const sessionsFile = inst.state('sessions.json');
   const sessions = existsSync(sessionsFile) ? JSON.parse(await readFile(sessionsFile, 'utf8')) : {};
@@ -71,35 +106,76 @@ export async function serve(inst) {
   // ---------------- relay ----------------
   let ws;
   let retry = 0;
-  const toRelay = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
+  let lastPong = Date.now();
+  // replies and acks wait here while the relay is unreachable and go out after the next welcome; statuses are dropped
+  const outbox = [];
+  const toRelay = (m) => {
+    if (ws?.readyState === 1 && ws.welcomed) return ws.send(JSON.stringify(m));
+    if (m.type === 'status') return;
+    outbox.push(m);
+    if (outbox.length > 500) outbox.shift();
+  };
   const status = (clientId, state) => toRelay({ type: 'status', clientId, state });
+  const ack = (id) => id && toRelay({ type: 'ack', id });
   function connect() {
-    ws = new WebSocket(api.wsUrl());
-    ws.addEventListener('open', () => {
+    const sock = new WebSocket(api.wsUrl());
+    ws = sock;
+    sock.addEventListener('open', () => {
       retry = 0;
-      ws.send(JSON.stringify({ type: 'hello', role: 'daemon', token: inst.secrets.daemonToken }));
+      lastPong = Date.now();
+      sock.send(JSON.stringify({ type: 'hello', role: 'daemon', token: inst.secrets.daemonToken, acks: true }));
     });
-    ws.addEventListener('message', (ev) => {
-      if (ev.data === 'pong') return;
-      const m = JSON.parse(ev.data);
-      if (m.type === 'welcome') log(`relay connected. testers online: ${m.testers.map((t) => t.name).join(', ') || 'none'}`);
-      else if (m.type === 'chat') onChat(m);
+    sock.addEventListener('message', (ev) => {
+      if (sock !== ws) return;
+      if (ev.data === 'pong') return void (lastPong = Date.now());
+      let m;
+      try {
+        m = JSON.parse(ev.data);
+      } catch {
+        return log('relay sent something that is not JSON — ignored');
+      }
+      if (m.type === 'welcome') {
+        log(`relay connected. testers online: ${m.testers.map((t) => t.name).join(', ') || 'none'}`);
+        sock.welcomed = true;
+        for (const queued of outbox.splice(0)) sock.send(JSON.stringify(queued));
+      } else if (m.type === 'chat') onChat(m);
       else if (m.type === 'question_answered') onWebAnswer(m.id).catch((e) => log('web answer failed', e.message));
       else if (m.type === 'ticket_state') setTicketState({ key: m.key, state: m.state, note: m.note }).catch((e) => log('web ticket state failed', e.message));
     });
-    ws.addEventListener('close', (ev) => {
+    sock.addEventListener('close', (ev) => {
+      if (sock !== ws) return; // an old socket we already gave up on
       if (ev.code === 4003) {
         log('relay rejected DAEMON_TOKEN — check .qa-hub/state/secrets.json and the Worker secret');
         process.exit(1);
       }
-      if (ev.code === 4000) log('another qa-hub serve took over the relay connection');
+      if (ev.code === 4000) {
+        // two runtimes on one hub would evict each other forever and split the testers' sessions between them
+        log('another qa-hub serve connected to this hub and took over. This one stops now.');
+        log('Run only one qa-hub serve per hub ("qa-hub stop" stops the one started from this project).');
+        process.exit(1);
+      }
       const wait = Math.min(30000, 1000 * 2 ** retry++);
       log(`relay closed (${ev.code}), reconnecting in ${wait / 1000}s`);
       setTimeout(connect, wait);
     });
-    ws.addEventListener('error', () => {});
+    sock.addEventListener('error', () => {});
   }
-  setInterval(() => ws?.readyState === 1 && ws.send('ping'), 25000);
+  setInterval(() => {
+    if (ws?.readyState !== 1) return;
+    // no pong for a while: the connection is dead even if the socket looks open (laptop sleep, network change)
+    if (Date.now() - lastPong > 80000) {
+      log('relay stopped answering pings, reconnecting');
+      const dead = ws;
+      ws = null;
+      try {
+        dead.close();
+      } catch {
+        /* already gone */
+      }
+      return connect();
+    }
+    ws.send('ping');
+  }, 25000);
 
   // ---------------- turns (one queue per tester, global concurrency limit) ----------------
   const queues = new Map();
@@ -162,18 +238,24 @@ export async function serve(inst) {
     queues.set(clientId, next);
   }
 
+  const turnTimeoutMs = duration(sub.turnTimeout, 10 * 60000);
   async function turn(clientId, message, images = []) {
     const name = names.get(clientId) ?? 'tester';
     status(clientId, 'thinking');
+    await refreshPrompt();
     const started = Date.now();
     const tools = [];
     const s = sessions[clientId];
     const resume = s && s.runner === runner.id ? s.sessionId : undefined;
-    const result = await runner.run({
+    // the supervisor hears about a slow turn while it is still running, not only after it ends
+    const slowTimer = setTimeout(() => alert('slow', 10 * 60000, { kind: 'slow', tester: name, seconds: Math.round(slowMs / 1000), running: true }), slowMs);
+    const run = (sessionId, msg) => runner.run({
       cwd: inst.root,
-      sessionId: resume,
+      sessionId,
+      timeoutMs: turnTimeoutMs,
+      deny: DENY,
       systemPromptFile: promptFile,
-      message,
+      message: msg,
       images,
       mcp: {
         server: 'qa',
@@ -189,13 +271,24 @@ export async function serve(inst) {
         if (TOOL_STATUS[tool]) status(clientId, TOOL_STATUS[tool]);
       },
     });
+    let result;
+    try {
+      result = await run(resume, message);
+    } catch (err) {
+      // a session that cannot be resumed (deleted, corrupt, over its context) would fail every later message:
+      // start a fresh one once. A timeout is not retried (the same question would likely time out again).
+      if (!resume || err.timedOut) throw err;
+      log(`[${name}] resume failed (${err.message.split('\n')[0].slice(0, 120)}) — starting a new session`);
+      result = await run(undefined, '[The earlier conversation with this tester could not be restored. Ask them for any context you need.]\n\n' + message);
+    } finally {
+      clearTimeout(slowTimer);
+    }
     sessions[clientId] = { sessionId: result.sessionId, runner: runner.id, name, updatedAt: new Date().toISOString() };
     // turn metrics: time, cost (Claude reports USD; Codex reports tokens), tools — `qa-hub status`/`usage`, the developer page, evals
     const ms = Date.now() - started;
     await logTurn({ clientId, name, ms, costUsd: result.costUsd ?? null, ...(result.usage ?? {}), tools });
-    if (ms > slowMs) alert('slow', 10 * 60000, { kind: 'slow', tester: name, seconds: Math.round(ms / 1000) });
     await saveSessions();
-    const text = result.text || (lang === 'ko' ? '(응답 없음)' : '(no reply)');
+    const text = redact(result.text) || (lang === 'ko' ? '(응답 없음)' : '(no reply)');
     log(`[${name}] → ${text.slice(0, 90).replace(/\n/g, ' ')}`);
     toRelay({ type: 'reply', clientId, name, text });
     status(clientId, waiting.has(clientId) ? 'waiting_supervisor' : 'idle');
@@ -212,7 +305,21 @@ export async function serve(inst) {
     return { file, url: api.shotUrl(key) };
   }
 
-  function onChat({ clientId, name, text, shots }) {
+  const seen = new Map(); // chat id → 'running' | 'done' (a chat the relay delivers twice runs once)
+  function onChat({ id, clientId, name, text, shots }) {
+    if (id && seen.has(id)) {
+      if (seen.get(id) === 'done') ack(id);
+      return;
+    }
+    if (id) {
+      seen.set(id, 'running');
+      if (seen.size > 2000) seen.delete(seen.keys().next().value);
+    }
+    const done = () => {
+      if (!id) return;
+      seen.set(id, 'done');
+      ack(id); // the relay keeps the chat until this, so a turn lost to a crash or a dead socket is delivered again
+    };
     names.set(clientId, name);
     log(`[${name}] ← ${text.slice(0, 90).replace(/\n/g, ' ')}${shots.length ? ` (+${shots.length} image)` : ''}`);
     const over = overBudget(today(), budget(), clientId);
@@ -223,16 +330,23 @@ export async function serve(inst) {
         text: lang === 'ko' ? '오늘 QA 에이전트 사용 한도에 도달했어요. 개발 담당에게 알렸어요.' : 'The QA agent reached today\'s usage limit. The developer has been told.' });
       alert(`budget:${over.limit}:${over.limit === 'dailyUsd' ? '' : clientId}:${fmtDate()}`, 24 * 3.6e6,
         { kind: 'budget', tester: name, limit: over.limit, used: over.used, max: over.max });
-      return;
+      return done();
     }
     enqueue(clientId, async () => {
+      try {
+        await chatTurn();
+      } finally {
+        done();
+      }
+    });
+    async function chatTurn() {
       const files = await Promise.all(shots.map(downloadShot));
       let msg = `[Tester: ${name}]\n${text || '(image only, no text)'}`;
       if (files.length) {
         msg += `\n\nImages the tester attached (use these URLs in screenshot_urls):\n${files.map((f, i) => `- image ${i + 1}: ${f.url}`).join('\n')}`;
       }
       await turn(clientId, msg, files.map((f) => f.file));
-    });
+    }
   }
 
   // ---------------- question box ----------------
@@ -314,7 +428,23 @@ export async function serve(inst) {
     return created;
   }
 
+  /** A ticket a sub-session names must be a QA ticket of this hub. */
+  async function qaTicket(key) {
+    const bad = ticketKeyError(key, tracker.id);
+    if (bad) throw new Error(bad);
+    const t = await api.get(`/api/tickets/${encodeURIComponent(key)}`).catch(() => null);
+    if (t?.key) return t;
+    if (tracker.id === 'github') return tracker.get(key); // a qa issue filed outside qa-hub (the tracker checks the label)
+    throw new Error(`No QA ticket ${key}. Use search_tickets to find the right key.`);
+  }
+
+  async function getTicket({ key }) {
+    await qaTicket(key);
+    return tracker.get(key);
+  }
+
   async function commentTicket({ clientId, tester, key, comment, screenshot_urls }) {
+    await qaTicket(key);
     const shots = (screenshot_urls ?? []).filter((u) => u.startsWith(shotPrefix));
     const body = `${h.more(tester)}\n\n${comment}${shots.length ? `\n\n${shots.map((u, i) => `![image ${i + 1}](${u})`).join('\n')}` : ''}\n<!-- qa-hub client=${clientId} -->`;
     await tracker.comment(key, tester, body);
@@ -323,6 +453,8 @@ export async function serve(inst) {
   }
 
   async function verifyTicket({ clientId, tester, key, fixed, note }) {
+    const why = canVerify(await qaTicket(key), clientId);
+    if (why) throw new Error(why);
     await tracker.comment(key, tester, `${fixed ? h.verified(tester) : h.notFixed(tester)}\n\n${note ?? ''}\n<!-- qa-hub client=${clientId} -->`);
     await tracker.setState(key, fixed ? 'verified' : 'reopened');
     emit({ kind: 'verification', key, fixed: Boolean(fixed), reporter: tester });
@@ -358,6 +490,7 @@ export async function serve(inst) {
 
   // ---------------- control API ----------------
   const token = randomBytes(24).toString('hex');
+  controlToken = token;
   const port = cfg.local?.controlPort ?? 4700;
   const url = `http://127.0.0.1:${port}`;
   const readBody = async (req) => {
@@ -389,7 +522,7 @@ export async function serve(inst) {
         return t;
       });
     },
-    'POST /tickets/get': (b) => tracker.get(b.key),
+    'POST /tickets/get': getTicket,
     'POST /tickets/create': createTicket,
     'POST /tickets/comment': commentTicket,
     'POST /tickets/verify': verifyTicket,
@@ -426,15 +559,32 @@ export async function serve(inst) {
     const handler = routes[`${req.method} ${u.pathname}`];
     if (!handler) return send(res, 404, { error: 'not found' });
     try {
-      send(res, 200, await handler(req.method === 'POST' ? await readBody(req) : {}));
+      send(res, 200, await handler(req.method === 'POST' ? redact(await readBody(req)) : {}));
     } catch (err) {
       log('control error', u.pathname, err.message);
       send(res, 500, { error: err.message });
     }
   });
 
-  await new Promise((r) => server.listen(port, '127.0.0.1', r));
+  await new Promise((resolve) => {
+    server.once('error', (err) => {
+      if (err.code !== 'EADDRINUSE') throw err;
+      log(`port ${port} is in use. Another qa-hub serve (or another program) is using it.`);
+      log(`Stop the other one ("qa-hub stop" in its project) or set local.controlPort in ${CONFIG_FILE}.`);
+      process.exit(1);
+    });
+    server.listen(port, '127.0.0.1', resolve);
+  });
   await writeFile(inst.state('control.json'), JSON.stringify({ url, token, pid: process.pid }, null, 2));
+  const bye = () => {
+    try {
+      unlinkSync(inst.state('control.json'));
+    } catch {
+      /* gone */
+    }
+  };
+  process.on('exit', bye);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
   log(`qa-hub serve · ${content.service.name} · runner=${runner.id} · tracker=${tracker.id} · control ${url}`);
   log(`project ${inst.root}`);
   kb.stats().then((k) => log(`knowledge: ${k.chunks} chunks from ${k.files} files (${Object.entries(k.bySource).map(([s, n]) => `${s} ${n}`).join(', ')})`));

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // qa-hub — local runtime CLI. Run from inside a project that has .qa-hub/ (or pass --instance <dir>).
-import { existsSync } from 'node:fs';
+import { existsSync, unlinkSync } from 'node:fs';
 import { cp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { join, relative, resolve, dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -31,11 +31,12 @@ Setup
   init [--name N] [--language ko|en] [--timezone Asia/Seoul] [--tracker github|builtin] [--repo owner/name] [--runner claude|codex] [--agent claude-code|codex]
   doctor                         check tools, logins, config, content, Worker, tracker
   infra secrets [--rotate]       create access/admin/daemon secrets (state/secrets.json, state/worker-secrets.json)
-  infra config --d1 ID --kv ID [--name qa-hub-x] [--origins url,url] [--assets]
+  infra config --d1 ID --kv ID [--name qa-hub-x] [--origins url,url] [--assets] [--local-origin]
                                  write state/worker/wrangler.jsonc for this instance
   infra commands                 print the wrangler commands to run
   hub build [--out DIR]          build the hub site with this instance's apiBase
-  hub pages --repo owner/name    publish the hub site to a GitHub Pages repo
+  hub pages --repo owner/name [--force]
+                                 publish the hub site to a GitHub Pages repo (a repo qa-hub did not create needs --force)
   tracker setup [--dry-run]      GitHub labels + issue template (github tracker)
   lint                           check spec / cases / guide / knowledge
   knowledge search "words" [--source faq,decisions] [--k 5]
@@ -48,7 +49,8 @@ Setup
   publish                        upload hub content (guide, spec, areas, cases) to the Worker
 
 Running QA
-  serve                          local runtime: relay + sub-sessions + question box (keep it running)
+  serve                          local runtime: relay + sub-sessions + question box (keep it running; one per hub)
+  stop                           stop the qa-hub serve started from this project
   watch [--once] [--batch 15m] [--timeout 10m] [--kinds question,ticket_created] [--json]
                                  print events for the supervisor (one line each). --once exits after the first event (batch)
   questions                      open questions from sub-sessions
@@ -111,8 +113,28 @@ async function main() {
       for (const line of await t.setup({ dryRun: Boolean(args['dry-run']) })) out(line);
       return;
     }
-    case 'serve':
-      return (await import('./serve.js')).serve(await inst());
+    case 'serve': {
+      const i = await inst();
+      const running = await serveRunning(i);
+      if (running) die(`qa-hub serve is already running for this project (pid ${running.pid}). Stop it first: qa-hub stop`);
+      return (await import('./serve.js')).serve(i);
+    }
+    case 'stop': {
+      const i = await inst();
+      const running = await serveRunning(i);
+      if (!running) return out('qa-hub serve is not running for this project');
+      try {
+        process.kill(running.pid);
+      } catch (e) {
+        die(`could not stop pid ${running.pid}: ${e.message}`);
+      }
+      try {
+        unlinkSync(i.state('control.json'));
+      } catch {
+        /* already removed by serve */
+      }
+      return out(`stopped qa-hub serve (pid ${running.pid})`);
+    }
     case 'watch':
       return watch();
     case 'questions': {
@@ -222,6 +244,18 @@ async function main() {
   }
 }
 
+/** The serve of this project, if one is running and answers on its control port: { pid } */
+async function serveRunning(i) {
+  if (!existsSync(i.state('control.json'))) return null;
+  try {
+    const ctl = await controlClient(i);
+    await ctl.get('/info');
+    return { pid: JSON.parse(await readFile(i.state('control.json'), 'utf8')).pid };
+  } catch {
+    return null; // stale control.json from a serve that is gone
+  }
+}
+
 async function overview(i) {
   try {
     return await (await controlClient(i)).get('/overview');
@@ -290,7 +324,8 @@ async function infra(sub) {
       migrations: [{ tag: 'v1', new_sqlite_classes: ['Relay'] }],
       d1_databases: [{ binding: 'DB', database_name: name, database_id: args.d1 }],
       kv_namespaces: [{ binding: 'SHOTS', id: args.kv }],
-      vars: { ALLOWED_ORIGINS: [...origins, 'http://localhost:5500'].join(',') },
+      // --local-origin: also allow a hub served from http://localhost:5500 (trying hub pages locally)
+      vars: { ALLOWED_ORIGINS: [...origins, ...(args['local-origin'] ? ['http://localhost:5500'] : [])].join(',') },
       ...(args.assets ? { assets: { directory: rel(join(workerDir, '..', 'hub-dist')), binding: 'ASSETS', run_worker_first: ['/api/*', '/ws', '/shots/*'] } } : {}),
     };
     await writeFile(join(workerDir, 'wrangler.jsonc'), JSON.stringify(conf, null, 2));
@@ -359,6 +394,13 @@ async function hub(sub) {
     await writeFile(join(outDir, '.github', 'workflows', 'pages.yml'), PAGES_WORKFLOW);
     await writeFile(join(outDir, 'README.md'), `# QA hub\n\nGenerated by qa-hub. Do not edit by hand — run \`qa-hub hub pages\` again.\n`);
     const exists = await run('gh', ['repo', 'view', repo, '--json', 'name']).then(() => true, () => false);
+    // the push below replaces the repo's main branch: refuse a repo that is not a qa-hub site (e.g. the project itself)
+    if (exists && !existsSync(join(outDir, '.git')) && !args.force) {
+      const marker = await run('gh', ['api', `repos/${repo}/contents/README.md`, '-H', 'Accept: application/vnd.github.raw'])
+        .then((t) => t.includes('Generated by qa-hub'), () => false);
+      if (!marker) die(`${repo} already exists and does not look like a qa-hub site. "hub pages" would overwrite its main branch.\n` +
+        'Use a new repo name (for example <project>-qa-hub), or pass --force if this repo really is only for the hub.');
+    }
     if (!exists) {
       await run('gh', ['repo', 'create', repo, args.private ? '--private' : '--public', '--description', 'QA hub (generated by qa-hub)']);
       out(`created ${repo}`);

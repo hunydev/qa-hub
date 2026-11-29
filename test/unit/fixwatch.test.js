@@ -25,6 +25,7 @@ describe('fix watch', () => {
   let events;
   let tickets;
   let mode;
+  let branch;
   const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd: dir, stdio: 'pipe' });
   const commit = (msg) => {
     writeFileSync(join(dir, 'f.txt'), `${Math.random()}`);
@@ -35,7 +36,7 @@ describe('fix watch', () => {
     inst: { root: dir, state: (f) => join(dir, '.state', f) },
     api: { get: async (p) => tickets[decodeURIComponent(p.split('/').pop())] ?? null },
     tracker,
-    reverify: () => ({ on: mode }),
+    reverify: () => ({ on: mode, branch }),
     setTicketState: async (a) => calls.push(a),
     emit: (e) => events.push(e),
     log: () => {},
@@ -47,6 +48,7 @@ describe('fix watch', () => {
     calls = [];
     events = [];
     mode = 'merge';
+    branch = undefined;
     tickets = { 'QA-3': { key: 'QA-3', state: 'open' }, 'QA-4': { key: 'QA-4', state: 'verified' }, 'QA-5': { key: 'QA-5', state: 'reopened' } };
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -70,6 +72,42 @@ describe('fix watch', () => {
     assert.ok(events.every((e) => e.kind === 'fix_detected' && !e.held));
     await w.tick();
     assert.equal(calls.length, 2, 'the same commits are not processed twice');
+  });
+
+  test('reverify.branch: a "fixes" commit on a feature branch waits until it reaches that branch', async () => {
+    git('init', '-q', '-b', 'main');
+    commit('base');
+    branch = 'main';
+    const w = watch();
+    await w.tick();
+    git('switch', '-q', '-c', 'feature');
+    commit('wip, fixes QA-3');
+    await w.tick();
+    assert.deepEqual(calls, [], 'not on main yet');
+    git('switch', '-q', 'main');
+    git('merge', '-q', '--ff-only', 'feature');
+    await w.tick();
+    assert.deepEqual(calls.map((c) => c.key), ['QA-3']);
+  });
+
+  test('hub unreachable: the commits are tried again on the next tick, not skipped', async () => {
+    git('init', '-q');
+    commit('base');
+    let down = true;
+    const w = createFixWatch({
+      inst: { root: dir, state: (f) => join(dir, '.state', f) },
+      api: { get: async (p) => {
+        if (down) throw Object.assign(new Error('GET → 503'), { status: 503 });
+        return tickets[decodeURIComponent(p.split('/').pop())] ?? null;
+      } },
+      tracker: { id: 'builtin' }, reverify: () => ({ on: 'merge' }), setTicketState: async (a) => calls.push(a), emit: () => {}, log: () => {},
+    });
+    await w.tick();
+    commit('fixes QA-3');
+    await assert.rejects(w.tick());
+    down = false;
+    await w.tick();
+    assert.deepEqual(calls.map((c) => c.key), ['QA-3']);
   });
 
   test('deploy mode: fixes are held until "qa-hub deployed"', async () => {

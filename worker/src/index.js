@@ -9,7 +9,7 @@
 //   GET  /api/status                      daemon online, testers online                      tester+
 //   GET  /api/progress                    all progress                                        tester+
 //   PUT  /api/progress                    { tester, caseId, status, note }                    tester+
-//   GET  /api/tickets[?clientId=]         ticket summaries                                    tester+
+//   GET  /api/tickets[?clientId=][&me=]   ticket summaries (testers: `mine` instead of clientId) tester+
 //   GET  /api/tickets/search?q=&closed=1  search (builtin tracker); &full=1: all candidates with body  daemon
 //   GET  /api/tickets/:key                ticket + comments                                   tester+
 //   POST /api/tickets                     create / upsert                                     daemon
@@ -29,7 +29,7 @@
 //   DELETE /api/invites/:id               revoke: the code stops working, open chats close      daemon|admin
 //   GET  /ws                              WebSocket → Relay
 import { Relay } from './relay.js';
-import { safeEqual, now, CLIENT_ID, SHOT_KEY, testerAuth, hubSettings, randomCode, sha256hex } from './util.js';
+import { safeEqual, now, CLIENT_ID, SHOT_KEY, testerAuth, hubSettings, randomCode, sha256hex, ticketForTester, namesOnly } from './util.js';
 
 export { Relay };
 
@@ -64,7 +64,7 @@ async function route(req, env, url) {
   const notify = (to, msg) => relay.fetch('https://relay/send', { method: 'POST', body: JSON.stringify({ to, msg }) });
 
   if (p === '/ws') return relay.fetch(req);
-  if (p === '/api/health') return json({ ok: true, version: '0.1.10' });
+  if (p === '/api/health') return json({ ok: true, version: '0.1.11' });
 
   const shot = p.match(/^\/shots\/([\w-]{10,80})$/);
   if (shot && req.method === 'GET') {
@@ -87,6 +87,7 @@ async function route(req, env, url) {
   const invite = who?.invite ?? null; // a personal code: this tester's name is fixed
   const isTester = isDaemon || isAdmin || Boolean(who);
   if (!isTester) return json({ error: 'invalid access code' }, 401);
+  const testerView = Boolean(who); // a tester (not admin/daemon): no other tester's clientId, no agent analysis
   const need = (ok) => (ok ? null : json({ error: 'forbidden' }, 403));
   const body = async () => req.json().catch(() => ({}));
   const DB = env.DB;
@@ -142,7 +143,10 @@ async function route(req, env, url) {
     return json({ ok: true });
   }
 
-  if (p === '/api/status' && req.method === 'GET') return relay.fetch('https://relay/status');
+  if (p === '/api/status' && req.method === 'GET') {
+    const s = await relay.fetch('https://relay/status').then((r) => r.json());
+    return json(testerView ? { ...s, testersOnline: namesOnly(s.testersOnline) } : s);
+  }
 
   // ---------------- progress ----------------
   if (p === '/api/progress' && req.method === 'GET') {
@@ -177,7 +181,9 @@ async function route(req, env, url) {
     const q = clientId
       ? DB.prepare(`SELECT ${TICKET_COLS} FROM tickets WHERE client_id = ? ORDER BY created_at DESC`).bind(clientId)
       : DB.prepare(`SELECT ${TICKET_COLS} FROM tickets ORDER BY created_at DESC`);
-    return json((await q.all()).results);
+    const { results } = await q.all();
+    // testers pass their own id as ?me= and get `mine` per ticket instead of everyone's clientId
+    return json(testerView ? results.map((t) => ticketForTester(t, url.searchParams.get('me'))) : results);
   }
   if (p === '/api/tickets/search' && req.method === 'GET') {
     const deny = need(isDaemon);
@@ -237,7 +243,8 @@ async function route(req, env, url) {
     )
       .bind(tk[1])
       .all();
-    return json({ ...ticket, comments: results });
+    const full = { ...ticket, comments: results };
+    return json(testerView ? ticketForTester(full, url.searchParams.get('me')) : full);
   }
   if (tk && !tk[2] && req.method === 'PATCH') {
     const deny = need(isDaemon || isAdmin);
@@ -373,6 +380,7 @@ async function route(req, env, url) {
   if (p === '/api/shots' && req.method === 'POST') {
     const type = (req.headers.get('content-type') ?? '').split(';')[0].trim();
     if (!IMAGE_TYPES.has(type)) return json({ error: 'jpeg/png/webp only' }, 415);
+    if (Number(req.headers.get('content-length') ?? 0) > MAX_SHOT_BYTES) return json({ error: 'image must be 4MB or smaller' }, 413);
     const data = await req.arrayBuffer();
     if (data.byteLength > MAX_SHOT_BYTES) return json({ error: 'image must be 4MB or smaller' }, 413);
     const key = crypto.randomUUID();
@@ -409,7 +417,7 @@ function cors(req, env) {
   if (!origin || !allowed.includes(origin)) return {};
   return {
     'access-control-allow-origin': origin,
-    'access-control-allow-methods': 'GET, POST, PUT, PATCH, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'access-control-allow-headers': 'content-type, x-access-code, x-admin-code, authorization',
     'access-control-max-age': '86400',
     vary: 'origin',

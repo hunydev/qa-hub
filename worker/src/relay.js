@@ -7,17 +7,26 @@
 //
 //   tester → : chat{text,shots[]}
 //   → tester : welcome{daemonOnline} presence{daemonOnline} reply{text,system?,code?} status{state} echo{text,shots} changed{what}
-//   (chat sent while the daemon is offline is queued in storage and delivered when it says hello again)
-//   daemon → : reply{clientId,name,text,system?} status{clientId,state}
-//   → daemon : welcome{testers[]} chat{clientId,name,text,shots[]} question_answered{id} ticket_state{key,state,note}
+//   → tester : presence/welcome carry names only — a clientId is a tester's chat credential and never goes to another tester
+//   daemon → : hello{…, acks:true} reply{clientId,name,text,system?} status{clientId,state} ack{id}
+//   → daemon : welcome{testers[]} chat{id,clientId,name,text,shots[]} question_answered{id} ticket_state{key,state,note}
 //   → admin  : welcome{daemonOnline,testers[]} presence{…} live{clientId,name,role,text,shots} status{clientId,state} changed{what}
+//
+// Delivery: every chat is stored ("chat:<sortable id>") before it is sent to the daemon and deleted when the daemon
+// acks it after the turn, so a chat sent into a dead socket (laptop asleep, Wi-Fi change) or lost in a restart is
+// delivered again on the next hello. Messages for an offline daemon (answers and ticket states from the developer
+// page) are stored as "ctl:<id>" and delivered on hello. A daemon without `acks` (older runtime) gets each chat once.
 import { DurableObject } from 'cloudflare:workers';
-import { safeEqual, now, CLIENT_ID, SHOT_KEY, testerAuth } from './util.js';
+import { safeEqual, now, CLIENT_ID, SHOT_KEY, testerAuth, namesOnly, rateLimiter, queueKey } from './util.js';
+
+const CHAT_LIMIT = 20; // chats per tester per minute
+const QUEUE_DAYS = 14; // queued chats older than this are dropped instead of delivered
 
 export class Relay extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    this.allowChat = rateLimiter(CHAT_LIMIT);
   }
 
   async fetch(req) {
@@ -35,6 +44,7 @@ export class Relay extends DurableObject {
       if (to === 'daemon') {
         const d = this.daemon();
         if (d) this.send(d, msg);
+        else await this.ctx.storage.put(queueKey('ctl:'), msg); // delivered on the next hello
       } else {
         const roles = to === 'all' ? ['tester', 'admin'] : [to === 'admins' ? 'admin' : 'tester'];
         for (const ws of this.sockets((a) => roles.includes(a.role))) this.send(ws, msg);
@@ -86,8 +96,10 @@ export class Relay extends DurableObject {
   }
   broadcastPresence(exclude) {
     const daemonOnline = Boolean(this.daemon(exclude));
+    const testers = this.testersOnline(exclude);
     for (const ws of this.sockets((a) => a.role === 'tester' || a.role === 'admin', exclude)) {
-      this.send(ws, { type: 'presence', daemonOnline, testers: this.testersOnline(exclude) });
+      const role = ws.deserializeAttachment()?.role;
+      this.send(ws, { type: 'presence', daemonOnline, testers: role === 'admin' ? testers : namesOnly(testers) });
     }
   }
   async log(clientId, tester, role, text, shots) {
@@ -133,13 +145,10 @@ export class Relay extends DurableObject {
     if (msg.role === 'daemon') {
       if (!(await safeEqual(msg.token, this.env.DAEMON_TOKEN))) return ws.close(4003, 'bad token');
       for (const old of this.sockets((a) => a.role === 'daemon')) old.close(4000, 'replaced');
-      ws.serializeAttachment({ role: 'daemon' });
+      const acks = msg.acks === true;
+      ws.serializeAttachment({ role: 'daemon', acks });
       this.send(ws, { type: 'welcome', testers: this.testersOnline() });
-      const queue = (await this.ctx.storage.get('pending')) ?? [];
-      if (queue.length) {
-        for (const m of queue) this.send(ws, m);
-        await this.ctx.storage.delete('pending');
-      }
+      await this.deliverQueued(ws, acks);
       this.broadcastPresence();
       return;
     }
@@ -168,8 +177,32 @@ export class Relay extends DurableObject {
     this.broadcastPresence();
   }
 
+  /** Hand everything stored for the daemon to a daemon that just said hello. */
+  async deliverQueued(ws, acks) {
+    const legacy = (await this.ctx.storage.get('pending')) ?? []; // queue format before 0.1.11
+    for (const m of legacy) this.send(ws, m);
+    if (legacy.length) await this.ctx.storage.delete('pending');
+    const cutoff = Date.now() - QUEUE_DAYS * 864e5;
+    for (const prefix of ['ctl:', 'chat:']) {
+      const done = [];
+      for (const [key, m] of await this.ctx.storage.list({ prefix, limit: 1000 })) {
+        if (m.queuedAt && Date.parse(m.queuedAt) < cutoff) {
+          done.push(key);
+          continue;
+        }
+        this.send(ws, m);
+        if (prefix === 'ctl:' || !acks) done.push(key); // chats wait for the daemon's ack
+      }
+      for (let i = 0; i < done.length; i += 128) await this.ctx.storage.delete(done.slice(i, i + 128));
+    }
+  }
+
   async fromTester(ws, att, msg) {
     if (msg.type !== 'chat') return;
+    if (!this.allowChat(att.clientId)) {
+      this.send(ws, { type: 'reply', text: 'Too many messages in a short time. Please wait a minute.', system: true, code: 'rate' });
+      return;
+    }
     const text = String(msg.text ?? '').slice(0, 4000);
     const shots = (Array.isArray(msg.shots) ? msg.shots : []).filter((k) => SHOT_KEY.test(k)).slice(0, 5);
     if (!text.trim() && !shots.length) return;
@@ -181,13 +214,12 @@ export class Relay extends DurableObject {
     }
     this.toAdmins({ type: 'live', clientId: att.clientId, name: att.name, role: 'tester', text, shots });
 
-    const chat = { type: 'chat', clientId: att.clientId, name: att.name, text, shots };
+    const key = queueKey('chat:');
+    const chat = { type: 'chat', id: key.slice(5), clientId: att.clientId, name: att.name, text, shots, queuedAt: now() };
     const daemon = this.daemon();
+    if (!daemon || daemon.deserializeAttachment()?.acks) await this.ctx.storage.put(key, chat); // kept until acked
     if (!daemon) {
-      // the developer's runtime is offline (PC asleep, restarting): keep the message and hand it over on reconnect
-      const queue = (await this.ctx.storage.get('pending')) ?? [];
-      queue.push({ ...chat, queuedAt: now() });
-      await this.ctx.storage.put('pending', queue.slice(-500));
+      // the developer's runtime is offline (PC asleep, restarting): the stored message is handed over on reconnect
       const reply = 'The QA agent is offline right now. Your message is saved and will be answered when it is back.';
       await this.log(att.clientId, att.name, 'system', reply, []);
       this.toTester(att.clientId, { type: 'reply', text: reply, system: true, code: 'queued' });
@@ -197,6 +229,10 @@ export class Relay extends DurableObject {
   }
 
   async fromDaemon(msg) {
+    if (msg.type === 'ack') {
+      if (/^[\w-]{1,40}$/.test(String(msg.id ?? ''))) await this.ctx.storage.delete(`chat:${msg.id}`);
+      return;
+    }
     if (!CLIENT_ID.test(String(msg.clientId ?? ''))) return;
     if (msg.type === 'reply') {
       const text = String(msg.text ?? '').slice(0, 20000);

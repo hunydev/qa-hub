@@ -54,6 +54,21 @@ export function resolveCommand(cmd) {
   return [cmd, []];
 }
 
+/**
+ * Kill a child process that runs longer than ms and reject with an error marked `timedOut`.
+ * Returns a function to call when the child ends normally.
+ */
+export function deadline(child, ms, label, reject) {
+  if (!ms) return () => {};
+  const t = setTimeout(() => {
+    child.kill();
+    const err = new Error(`${label} took longer than ${Math.round(ms / 1000)}s and was stopped`);
+    err.timedOut = true;
+    reject(err);
+  }, ms);
+  return () => clearTimeout(t);
+}
+
 /** Minimal argv parser: positional args + --flag / --key value / --key=value */
 export function parseArgs(argv) {
   const args = { _: [] };
