@@ -84,6 +84,7 @@ export function codexRunner(opts) {
             usage: usage && { inputTokens: usage.input_tokens, cachedTokens: usage.cached_input_tokens, outputTokens: usage.output_tokens } });
           else reject(new Error(`codex exited ${code}: ${failed || stderr.slice(-500)}`));
         });
+        child.stdin.on('error', () => {}); // EPIPE if the CLI exits early; the close handler reports it
         child.stdin.end(message);
       });
     },
