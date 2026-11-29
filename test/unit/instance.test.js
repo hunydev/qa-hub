@@ -68,7 +68,7 @@ test('Claude permission paths: relative inside the project, //absolute outside',
   const root = resolve('/work/shop');
   assert.equal(permissionPath(root, join(root, '.qa-hub', 'state')), './.qa-hub/state');
   const out = permissionPath(root, resolve('/home/a/.local/state/qa-hub/shop-1'));
-  assert.match(out, /^\/\/(c\/)?home\/a\/\.local\/state\/qa-hub\/shop-1$/i);
+  assert.match(out, /^\/\/([a-z]\/)?home\/a\/\.local\/state\/qa-hub\/shop-1$/i);
   if (process.platform === 'win32') assert.equal(permissionPath('C:\\p', 'D:\\S\\x'), '//d/S/x');
   assert.deepEqual(denyRules(root, join(root, 's')), ['./s/secrets.json', './s/**/secrets.json', './s/control.json', './s/worker/**']);
 });
