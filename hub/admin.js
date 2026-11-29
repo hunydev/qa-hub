@@ -7,7 +7,7 @@ const L = {
     runtimeOn: 'local runtime connected', runtimeOff: 'local runtime offline — answers and state changes wait for it',
     nothing: 'Nothing waiting for you.', question: 'question', needsSpec: 'spec decision',
     summary: (d) => `${d.testers} testers (${d.online} online) · cases ${d.done}/${d.total} · failed ${d.fail} · open tickets ${d.open}`,
-    fOpen: 'Open', fRecheck: 'Re-check', fDone: 'Done', fAll: 'All',
+    fOpen: 'Open', fRecheck: 'Re-check', fDone: 'Done', fAll: 'All', noTickets: 'No tickets here.',
     pick: 'Pick a question, ticket or tester on the left.', asked: 'asked', context: 'What the sub-session checked',
     decision: 'Decision', bug: 'Bug', intended: 'Intended — not a bug', undecided: 'Undecided — needs a spec decision',
     note: 'Note for the agent (write it as a rule: it is reused for similar reports)', testerMsg: 'Message for the tester (optional)', answer: 'Answer',
@@ -20,7 +20,7 @@ const L = {
     runtimeOn: '로컬 런타임 연결됨', runtimeOff: '로컬 런타임 꺼짐 — 답과 상태 변경이 대기해요',
     nothing: '지금 기다리는 일이 없어요.', question: '질문', needsSpec: '명세 결정',
     summary: (d) => `테스터 ${d.testers}명 (접속 ${d.online}) · 케이스 ${d.done}/${d.total} · 실패 ${d.fail} · 열린 티켓 ${d.open}`,
-    fOpen: '열림', fRecheck: '재확인 대기', fDone: '완료', fAll: '전체',
+    fOpen: '열림', fRecheck: '재확인 대기', fDone: '완료', fAll: '전체', noTickets: '해당하는 티켓이 없어요.',
     pick: '왼쪽에서 질문, 티켓, 테스터를 고르세요.', asked: '질문', context: '서브 세션이 확인한 내용',
     decision: '결정', bug: '버그', intended: '의도된 동작 — 버그 아님', undecided: '미정 — 명세 결정 필요',
     note: '에이전트에게 줄 설명 (규칙처럼 써 주세요: 비슷한 제보에 다시 쓰여요)', testerMsg: '테스터에게 전할 말 (선택)', answer: '답하기',
@@ -132,7 +132,7 @@ function render() {
       <span class="key">${esc(label(x))}</span><span class="grow">${esc(title(x))}</span>
       <span class="meta">${esc((x.severity ?? '').replace('severity:', ''))}</span>
       <span class="meta">${x.caseId ? esc(x.caseId) + ' · ' : ''}${esc(x.reporter)}${x.reports > 1 ? ` +${x.reports - 1}` : ''}</span></li>`).join('') ||
-    `<li class="empty">—</li>`;
+    `<li class="empty">${l('noTickets')}</li>`;
 
   // testers
   $('#tester-count').textContent = ppl.length || '';
