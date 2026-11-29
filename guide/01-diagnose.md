@@ -69,6 +69,7 @@ Config reference:
 | `supervisor.expireAfter` | unanswered questions become `undecided` after this (`"4h"`) |
 | `supervisor.slowTurn` | a sub-session reply slower than this raises a `SLOW REPLY` event (`"2m"`) |
 | `subsession` | `{runner, command?, model, effort, maxConcurrent, budget?}` |
+| `subsession.maxConcurrent` | sub-session turns running at once; each takes ~350 MB. `init` sets it from the PC's RAM (2–6), `doctor` checks free memory. 3 slots answer 20 testers sending at the same moment within about a minute (Claude haiku) |
 | `subsession.budget` | optional daily limits: `{dailyUsd, perTesterDailyUsd, perTesterDailyTurns}` (USD limits apply to Claude, which reports cost; turns apply to both). Over a limit, the tester is told and the supervisor gets one `BUDGET REACHED` event per day. Edits apply without restarting `serve` |
 
 Next: [02-infra.md](02-infra.md)

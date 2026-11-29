@@ -6,6 +6,7 @@ import { loadInstance } from './lib/instance.js';
 import { loadContent, lintContent } from './lib/content.js';
 import { createKnowledge, knowledgeWarnings } from './lib/knowledge.js';
 import { createRunner } from './runners/index.js';
+import { slotCheck } from './lib/capacity.js';
 
 export async function doctor(args) {
   let failed = 0;
@@ -54,6 +55,9 @@ export async function doctor(args) {
     const r = createRunner(cfg.subsession);
     const c = await r.check();
     c.ok ? ok(`${r.id} ${c.version} (${c.detail})`) : bad(`${r.id} not logged in (${c.detail})`, r.id === 'claude' ? 'claude auth login' : 'codex login');
+    const cap = slotCheck(cfg.subsession?.maxConcurrent ?? 3);
+    const line = `maxConcurrent ${cap.slots}: up to ~${cap.needMb} MB while all turns run (free now ${cap.freeMb} MB)`;
+    cap.fits ? ok(line) : warn(`${line} — lower subsession.maxConcurrent or free memory; testers then wait in line instead`);
   } catch (e) {
     bad(`runner: ${e.message.split('\n')[0]}`, 'install the CLI or set subsession.command to its full path');
   }

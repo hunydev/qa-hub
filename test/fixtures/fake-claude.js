@@ -44,6 +44,8 @@ if (opt('--permission-mode') !== 'dontAsk' || !opt('--disallowedTools').split(',
 
 let message = '';
 for await (const c of process.stdin) message += c;
+// load tests: pretend to think like a real model
+if (Number(process.env.FAKE_CLAUDE_DELAY_MS) > 0) await new Promise((r) => setTimeout(r, Number(process.env.FAKE_CLAUDE_DELAY_MS)));
 
 const conf = JSON.parse(readFileSync(opt('--mcp-config'), 'utf8')).mcpServers.qa;
 const client = new Client({ name: 'fake-claude', version: '0' });

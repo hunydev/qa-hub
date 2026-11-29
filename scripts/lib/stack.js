@@ -137,21 +137,24 @@ export async function startStack(o = {}) {
   function tester(name, clientId) {
     const ws = new WebSocket(`${api.replace('http', 'ws')}/ws`);
     const replies = [];
+    const timeline = []; // statuses with arrival time (load test)
     const statuses = [];
     const ready = new Promise((resolve, reject) => {
       ws.onmessage = (ev) => {
         if (ev.data === 'pong') return;
         const m = JSON.parse(ev.data);
         if (m.type === 'welcome') resolve(m);
-        if (m.type === 'reply') replies.push(m);
-        if (m.type === 'status') statuses.push(m.state);
+        if (m.type === 'reply') replies.push({ ...m, at: Date.now() });
+        if (m.type === 'status') statuses.push(m.state), timeline.push({ state: m.state, at: Date.now() });
       };
       ws.onclose = (ev) => reject(new Error(`closed ${ev.code}`));
       ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', code: secrets.accessCode, name, clientId }));
     });
     return {
+      clientId,
       ready,
       statuses,
+      timeline,
       replies,
       /** Wait for the next reply (after sending a message, if given). Throws on a system reply (failed turn). */
       async next(text, shots = [], ms = 90000, { allowSystem = false } = {}) {
@@ -171,5 +174,6 @@ export async function startStack(o = {}) {
     if (!keep && !o.work) rmSync(work, { recursive: true, force: true, maxRetries: 5 });
   }
 
-  return { api, port, work, root, dir, workerDir, secrets, logs, qa, as, get, upload, tester, stop, startServe, stopServe, exists: (p) => existsSync(join(dir, p)) };
+  return { api, port, work, root, dir, workerDir, secrets, logs, qa, as, get, upload, tester, stop, startServe, stopServe,
+    servePid: () => serveProc?.pid, exists: (p) => existsSync(join(dir, p)) };
 }
