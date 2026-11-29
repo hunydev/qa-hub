@@ -180,6 +180,47 @@ export function knowledgeWarnings(inst) {
   return w;
 }
 
+function indexChunk(ch) {
+  const toks = tokenize(`${ch.title}\n${ch.text}`);
+  ch.len = toks.length;
+  ch.tf = new Map();
+  for (const t of toks) ch.tf.set(t, (ch.tf.get(t) ?? 0) + 1);
+  return ch;
+}
+
+/** BM25 over indexed chunks, with alias expansion; coverage = IDF-weighted share of the query terms found. */
+function score(query, chunks, { df, N, avg, aliases }) {
+  const q = [...new Set(tokenize(query))];
+  if (!q.length) return [];
+  const idfOf = (t) => Math.log(1 + (N - (df.get(t) ?? 0) + 0.5) / ((df.get(t) ?? 0) + 0.5));
+  const qWeight = q.reduce((sum, t) => sum + idfOf(t), 0);
+  const exps = expansions(new Set(q), aliases);
+  const scored = [];
+  for (const ch of chunks) {
+    const bm = (t) => {
+      const f = ch.tf.get(t) ?? 0;
+      return f ? (idfOf(t) * f * (K1 + 1)) / (f + K1 * (1 - B + (B * ch.len) / avg)) : 0;
+    };
+    let total = 0;
+    const found = new Set();
+    for (const t of q) {
+      if (!ch.tf.has(t)) continue;
+      found.add(t);
+      total += bm(t);
+    }
+    for (const e of exps) {
+      let best = 0;
+      for (const alt of e.alts) if (alt.every((t) => ch.tf.has(t))) best = Math.max(best, alt.reduce((sum, t) => sum + bm(t), 0));
+      if (!best) continue;
+      total += ALT_WEIGHT * best;
+      for (const t of e.from) found.add(t);
+    }
+    const hit = [...found].reduce((sum, t) => sum + idfOf(t), 0);
+    if (total > 0) scored.push({ ch, score: total, coverage: Math.min(1, hit / qWeight) });
+  }
+  return scored.sort((a, b) => b.score - a.score);
+}
+
 export function createKnowledge(inst) {
   let sig = '';
   let index = null;
@@ -222,11 +263,8 @@ export function createKnowledge(inst) {
     const df = new Map();
     let total = 0;
     for (const ch of chunks) {
-      const toks = tokenize(`${ch.title}\n${ch.text}`);
-      ch.len = toks.length;
-      total += toks.length;
-      ch.tf = new Map();
-      for (const t of toks) ch.tf.set(t, (ch.tf.get(t) ?? 0) + 1);
+      indexChunk(ch);
+      total += ch.len;
       for (const t of ch.tf.keys()) df.set(t, (df.get(t) ?? 0) + 1);
     }
     index = { chunks, df, avg: total / Math.max(1, chunks.length), files: files.length, aliases: loadAliases() };
@@ -240,43 +278,27 @@ export function createKnowledge(inst) {
    */
   async function search(query, { k = 5, sources } = {}) {
     const { chunks, df, avg, aliases } = await build();
-    const q = [...new Set(tokenize(query))];
-    if (!q.length) return [];
-    const N = chunks.length;
     const want = sources?.length ? new Set(sources) : null;
-    const idfOf = (t) => Math.log(1 + (N - (df.get(t) ?? 0) + 0.5) / ((df.get(t) ?? 0) + 0.5));
-    const qWeight = q.reduce((sum, t) => sum + idfOf(t), 0);
-    const exps = expansions(new Set(q), aliases);
-    const scored = [];
-    for (const ch of chunks) {
-      if (want && !want.has(ch.source)) continue;
-      const bm = (t) => {
-        const f = ch.tf.get(t) ?? 0;
-        return f ? (idfOf(t) * f * (K1 + 1)) / (f + K1 * (1 - B + (B * ch.len) / avg)) : 0;
-      };
-      let score = 0;
-      const found = new Set();
-      for (const t of q) {
-        if (!ch.tf.has(t)) continue;
-        found.add(t);
-        score += bm(t);
-      }
-      for (const e of exps) {
-        let best = 0;
-        for (const alt of e.alts) if (alt.every((t) => ch.tf.has(t))) best = Math.max(best, alt.reduce((sum, t) => sum + bm(t), 0));
-        if (!best) continue;
-        score += ALT_WEIGHT * best;
-        for (const t of e.from) found.add(t);
-      }
-      const hit = [...found].reduce((sum, t) => sum + idfOf(t), 0);
-      if (score > 0) scored.push({ ch, score, coverage: Math.min(1, hit / qWeight) });
-    }
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, k).map(({ ch, score, coverage }) => ({
-      source: ch.source, file: ch.file, title: ch.title,
-      text: ch.text.length > 900 ? `${ch.text.slice(0, 900)}…` : ch.text,
-      score: Math.round(score * 100) / 100, coverage: Math.round(coverage * 100) / 100,
-    }));
+    return score(query, want ? chunks.filter((ch) => want.has(ch.source)) : chunks, { df, N: chunks.length, avg, aliases })
+      .slice(0, k)
+      .map(({ ch, score: sc, coverage }) => ({
+        source: ch.source, file: ch.file, title: ch.title,
+        text: ch.text.length > 900 ? `${ch.text.slice(0, 900)}…` : ch.text,
+        score: Math.round(sc * 100) / 100, coverage: Math.round(coverage * 100) / 100,
+      }));
+  }
+
+  /**
+   * Rank other documents (e.g. tickets) against a query with the same tokens, BM25 and aliases.
+   * @param {Array<{text:string}>} docs  @returns {Promise<Array<{doc, score, coverage}>>} best first, matches only
+   */
+  async function rankDocs(query, docs) {
+    const { aliases } = await build();
+    const chunks = docs.map((doc) => indexChunk({ doc, title: '', text: doc.text }));
+    const df = new Map();
+    for (const ch of chunks) for (const t of ch.tf.keys()) df.set(t, (df.get(t) ?? 0) + 1);
+    const avg = chunks.reduce((sum, ch) => sum + ch.len, 0) / Math.max(1, chunks.length);
+    return score(query, chunks, { df, N: chunks.length, avg, aliases }).map(({ ch, score: sc, coverage }) => ({ doc: ch.doc, score: sc, coverage }));
   }
 
   async function stats() {
@@ -403,5 +425,5 @@ export function createKnowledge(inst) {
     return { file: relative(inst.root, target).replace(/\\/g, '/'), text: body };
   }
 
-  return { search, stats, appendDecision, decisions, promote, addGap, gaps, clearGaps };
+  return { search, rankDocs, stats, appendDecision, decisions, promote, addGap, gaps, clearGaps };
 }

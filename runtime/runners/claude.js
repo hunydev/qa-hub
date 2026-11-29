@@ -80,7 +80,12 @@ export function claudeRunner(opts) {
         child.stderr.on('data', (d) => (stderr += d));
         child.on('error', reject);
         child.on('close', (code) => {
-          if (final && !final.is_error) resolve({ sessionId: final.session_id ?? sessionId, text: String(final.result ?? '').trim() });
+          if (final && !final.is_error) {
+            const u = final.usage ?? {};
+            resolve({ sessionId: final.session_id ?? sessionId, text: String(final.result ?? '').trim(), costUsd: final.total_cost_usd,
+              usage: { inputTokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+                cachedTokens: u.cache_read_input_tokens, outputTokens: u.output_tokens } });
+          }
           else reject(new Error(`claude exited ${code}: ${String(final?.result ?? stderr).slice(0, 500)}`));
         });
         child.stdin.end(message);

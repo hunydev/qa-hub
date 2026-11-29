@@ -24,6 +24,9 @@ Checks (CI runs all three on every PR — `.github/workflows/ci.yml`)
 - `npm test` — unit tests (`test/unit/`, node:test, no deps): knowledge search, ticket format, content, MCP tool arguments and tester identity, version sync
 - `npm run e2e -- --wrangler wrangler` — local Worker (`wrangler dev`) + `qa-hub serve` + testers over WebSocket + supervisor CLI.
   The model is replaced by `test/fixtures/fake-claude.js` (keyword-driven MCP calls), so no API key. Needs wrangler 4;
-  on Windows ARM64 run it in WSL. ~2 min.
+  on Windows ARM64 run it in WSL. ~2 min. Shared stack setup: `scripts/lib/stack.js`.
 - Bump the version in `package.json`, `.claude-plugin/plugin.json`, both MCP servers and the Worker health route together (a test checks).
-- Real models: rehearse with Huddle (`examples/README.md`).
+- `npm run eval -- --runner claude|codex` — real sub-session models on scripted Huddle testers, scored (planted bugs,
+  cause, duplicates, needless tickets/questions, time, cost). Run it after changing the prompt, tools, search or runner
+  settings, and add a row to `evals/README.md`. Costs model usage; not in CI.
+- Manual rehearsal with Huddle: `examples/README.md`.

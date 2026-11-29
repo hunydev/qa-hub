@@ -10,7 +10,7 @@
 //   GET  /api/progress                    all progress                                        tester+
 //   PUT  /api/progress                    { tester, caseId, status, note }                    tester+
 //   GET  /api/tickets[?clientId=]         ticket summaries                                    tester+
-//   GET  /api/tickets/search?q=&closed=1  search (builtin tracker)                            daemon
+//   GET  /api/tickets/search?q=&closed=1  search (builtin tracker); &full=1: all candidates with body  daemon
 //   GET  /api/tickets/:key                ticket + comments                                   tester+
 //   POST /api/tickets                     create / upsert                                     daemon
 //   PATCH /api/tickets/:key               { state?, bump?, title?, url? }                     daemon|admin
@@ -58,7 +58,7 @@ async function route(req, env, url) {
   const notify = (to, msg) => relay.fetch('https://relay/send', { method: 'POST', body: JSON.stringify({ to, msg }) });
 
   if (p === '/ws') return relay.fetch(req);
-  if (p === '/api/health') return json({ ok: true, version: '0.1.5' });
+  if (p === '/api/health') return json({ ok: true, version: '0.1.6' });
 
   const shot = p.match(/^\/shots\/([\w-]{10,80})$/);
   if (shot && req.method === 'GET') {
@@ -144,6 +144,13 @@ async function route(req, env, url) {
     if (deny) return deny;
     const q = `%${(url.searchParams.get('q') ?? '').trim()}%`;
     const closed = url.searchParams.get('closed') === '1';
+    if (url.searchParams.get('full') === '1') {
+      // candidates with their body, for ranking by the local runtime (word-level, synonyms)
+      const { results } = await DB.prepare(
+        `SELECT ${TICKET_COLS}, body FROM tickets ${closed ? '' : "WHERE state NOT IN ('closed', 'verified')"} ORDER BY created_at DESC LIMIT 300`,
+      ).all();
+      return json(results);
+    }
     const { results } = await DB.prepare(
       `SELECT ${TICKET_COLS} FROM tickets WHERE (title LIKE ?1 OR body LIKE ?1)
        ${closed ? '' : "AND state NOT IN ('closed', 'verified')"} ORDER BY created_at DESC LIMIT 30`,

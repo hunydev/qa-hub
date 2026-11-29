@@ -6,7 +6,7 @@
 //                                         └ control API 127.0.0.1 (CLI, MCP servers) + event stream for the supervisor
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { HARNESS, log, duration } from './lib/util.js';
@@ -129,6 +129,8 @@ export async function serve(inst) {
   async function turn(clientId, message, images = []) {
     const name = names.get(clientId) ?? 'tester';
     status(clientId, 'thinking');
+    const started = Date.now();
+    const tools = [];
     const s = sessions[clientId];
     const resume = s && s.runner === runner.id ? s.sessionId : undefined;
     const result = await runner.run({
@@ -147,10 +149,15 @@ export async function serve(inst) {
       },
       onTool: (tool) => {
         log(`[${name}]   tool ${tool}`);
+        tools.push(tool);
         if (TOOL_STATUS[tool]) status(clientId, TOOL_STATUS[tool]);
       },
     });
     sessions[clientId] = { sessionId: result.sessionId, runner: runner.id, name, updatedAt: new Date().toISOString() };
+    // turn metrics: time, cost (Claude reports USD; Codex reports tokens), tools — read by `qa-hub status` and evals
+    await appendFile(inst.state('turns.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), clientId, runner: runner.id, model: sub.model ?? null,
+      ms: Date.now() - started, costUsd: result.costUsd ?? null, ...(result.usage ?? {}), tools })}
+`).catch(() => {});
     await saveSessions();
     const text = result.text || (lang === 'ko' ? '(응답 없음)' : '(no reply)');
     log(`[${name}] → ${text.slice(0, 90).replace(/\n/g, ' ')}`);
@@ -317,7 +324,17 @@ export async function serve(inst) {
       if (ok) log(`[${b.tester}]   knowledge gap: ${String(b.question).slice(0, 80)}`);
       return { ok };
     },
-    'POST /tickets/search': (b) => tracker.search(b.query ?? '', { includeClosed: b.include_closed }),
+    'POST /tickets/search': async (b) => {
+      const q = String(b.query ?? '').trim();
+      if (tracker.id !== 'builtin' || !q) return tracker.search(q, { includeClosed: b.include_closed });
+      // rank by words (Korean bigrams, aliases) instead of one substring — a reworded report still finds its ticket
+      const all = await api.get(`/api/tickets/search?full=1${b.include_closed ? '&closed=1' : ''}`);
+      const ranked = await kb.rankDocs(q, all.map((t) => ({ ...t, text: `${t.title}\n${t.body ?? ''}` })));
+      return ranked.slice(0, 8).map(({ doc }) => {
+        const { body, text, ...t } = doc;
+        return t;
+      });
+    },
     'POST /tickets/get': (b) => tracker.get(b.key),
     'POST /tickets/create': createTicket,
     'POST /tickets/comment': commentTicket,

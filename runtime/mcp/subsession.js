@@ -150,7 +150,7 @@ const handlers = {
   async search_tickets(a) {
     const list = await ctl.post('/tickets/search', a);
     if (!list.length) return text(a.query ? `No tickets match "${a.query}".` : 'No open tickets.');
-    return text(list.map((t) => `${label(t)} [${t.state}] ${t.title}`).join('\n'));
+    return text(list.map((t) => `${label(t)} [${t.state}] ${t.title}${t.caseId ? ` (${t.caseId})` : ''}`).join('\n'));
   },
   async get_ticket(a) {
     const t = await ctl.post('/tickets/get', a);
@@ -197,7 +197,7 @@ function invalidArgs(name, args) {
   return problems.length ? `Not done — fix the arguments and call ${name} again: ${problems.join('; ')}.` : null;
 }
 
-const server = new Server({ name: 'qa', version: '0.1.5' }, { capabilities: { tools: {} } });
+const server = new Server({ name: 'qa', version: '0.1.6' }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const h = handlers[req.params.name];
