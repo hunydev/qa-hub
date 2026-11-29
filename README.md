@@ -44,12 +44,18 @@ What's left for you: **logging in, approving what gets created, answering questi
 
 ## What runs where
 
-<p align="center"><img src="docs/assets/architecture.svg" alt="qa-hub architecture: tester's browser, Cloudflare, developer's PC, GitHub" width="960"></p>
+From where you sit, almost everything runs on your PC and there's one hub outside. The diagram walks through steps 1–6 above and shows where each one goes.
 
-- **Cloudflare** (free plan is fine) hosts the test site and the data: chat, progress, tickets, screenshots. The test site can also live on GitHub Pages.
-- **Your PC** runs the QA agents (AI). While `qa-hub serve` is running it keeps one connection open to Cloudflare and
-  receives messages over it, so you open no inbound ports.
-- **GitHub** (optional) only if you want tickets in GitHub Issues.
+<p align="center"><img src="docs/assets/architecture.svg" alt="qa-hub as you run it: you, your agent, the project folder, qa-hub serve and the QA agents on your PC; the QA hub and optional GitHub Issues outside" width="960"></p>
+
+- **Your PC** holds your agent, the QA agents (AI) and the project folder. All you keep running is `qa-hub serve`.
+  It opens one connection outward and receives messages over it, so you open no inbound ports.
+- **QA hub** (Cloudflare, free plan is fine): the test site testers open, and where chat, progress, tickets and
+  screenshots are kept. Your agent creates it once. The test site can also live on GitHub Pages.
+- **GitHub Issues** (optional) only if you want tickets as issues.
+- QA agents only read your code. Fixing is up to you and your agent.
+
+For what runs inside Cloudflare, see [Features and architecture](docs/details.md).
 
 ## Get started
 

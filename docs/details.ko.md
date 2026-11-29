@@ -2,7 +2,7 @@
 
 [README](../README.ko.md)의 뒷이야기입니다. 여기서 쓰는 말: **서브 세션**은 테스터 한 명의 QA 에이전트, **감독**은 QA 에이전트의 질문에 답하는 개발 에이전트, **지식 베이스**는 QA 에이전트가 코드보다 먼저 찾아보는 문서 모음입니다.
 
-<p align="center"><img src="assets/architecture.ko.svg" alt="qa-hub 구성" width="960"></p>
+<p align="center"><img src="assets/architecture-detail.ko.svg" alt="qa-hub 자세한 구성: 테스터 브라우저, Cloudflare의 Worker·릴레이·D1·KV, 개발자 PC, GitHub" width="960"></p>
 
 ## 들어 있는 것
 

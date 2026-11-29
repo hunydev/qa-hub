@@ -2,7 +2,7 @@
 
 The details behind the [README](../README.md). Words used here: a **sub-session** is the QA agent of one tester; the **supervisor** is your own agent answering their questions; the **knowledge base** is what QA agents search before reading code.
 
-<p align="center"><img src="assets/architecture.svg" alt="qa-hub architecture" width="960"></p>
+<p align="center"><img src="assets/architecture-detail.svg" alt="qa-hub in detail: tester's browser, Cloudflare Worker, relay, D1 and KV, your PC, GitHub" width="960"></p>
 
 ## What's in it
 

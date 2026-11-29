@@ -44,12 +44,18 @@
 
 ## 무엇이 어디서 도나
 
-<p align="center"><img src="docs/assets/architecture.ko.svg" alt="qa-hub 구성: 테스터 브라우저, Cloudflare, 개발자 PC, GitHub" width="960"></p>
+개발자 입장에서 보면 거의 다 내 PC에서 돌고, 바깥에는 허브 하나만 있습니다. 그림은 위의 1~6단계가 어디를 지나가는지 차례로 보여 줍니다.
 
-- **Cloudflare**(무료 플랜 가능): 테스트 사이트와 데이터(채팅, 진행 상황, 티켓, 스크린샷)를 맡습니다. 테스트 사이트는 GitHub Pages에 올려도 됩니다.
-- **개발자 PC**: QA 에이전트(AI)는 여기서 돕니다. `qa-hub serve`를 켜 두면 Cloudflare와 연결을 하나 열어 두고 메시지를 받아요.
-  PC에 들어오는 포트를 열 필요는 없습니다.
-- **GitHub**(선택): 티켓을 GitHub Issues에 쌓고 싶을 때만 씁니다.
+<p align="center"><img src="docs/assets/architecture.ko.svg" alt="개발자 입장에서 본 qa-hub 구성: 내 PC의 나, 개발 에이전트, 프로젝트 폴더, qa-hub serve, QA 에이전트, 바깥의 QA 허브와 선택 사항인 GitHub Issues" width="960"></p>
+
+- **내 PC**: 개발 에이전트, QA 에이전트(AI), 프로젝트 폴더가 모두 여기 있습니다. 나는 `qa-hub serve`만 켜 두면 됩니다.
+  serve가 바깥으로 연결을 하나 열어 두고 메시지를 받으므로 PC에 들어오는 포트를 열 필요는 없습니다.
+- **QA 허브**(Cloudflare, 무료 플랜 가능): 테스터가 들어오는 테스트 사이트이자 채팅·진행 상황·티켓·스크린샷 보관소.
+  처음 한 번 개발 에이전트가 만들어 줍니다. 테스트 사이트는 GitHub Pages에 올려도 됩니다.
+- **GitHub Issues**(선택): 티켓을 이슈로 받고 싶을 때만 씁니다.
+- QA 에이전트는 코드를 읽기만 합니다. 고치는 건 나와 개발 에이전트입니다.
+
+Cloudflare 안쪽 구성까지 보려면 [자세한 기능과 구조](docs/details.ko.md)를 보세요.
 
 ## 시작하기
 

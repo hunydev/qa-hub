@@ -13,6 +13,10 @@
   .bs { font-size: 13px; fill: var(--mute) }
   .arrows path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: 1; stroke-linecap: round }
   .ghost path { fill: none; stroke: var(--line); stroke-width: 1.6 }
+  .arrows .ring { fill: none; stroke: var(--accent); stroke-width: 2 }
+  .arrows path.ro { stroke-dasharray: .04 .03; animation: none !important }
+  .legend text { font-size: 13px; fill: var(--mute) }
+  .legend path { fill: none; stroke: var(--accent); stroke-width: 2.4 } .legend path.ro { stroke: var(--mute); stroke-width: 1.6; stroke-dasharray: 4 4 }
   .cap { opacity: 0 }
   .ct { font-size: 16px; font-weight: 600 }
   .ct.cs { font-weight: 400; font-size: 14px; fill: var(--mute) }
@@ -53,7 +57,7 @@
 <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
 <rect class="bg" width="960" height="520" rx="14"/>
 
-<g class="ghost"><path d="M790 142 V250"/><path d="M790 70 C790 20 170 20 170 70"/><path d="M170 250 V142"/><path d="M300 106 H350"/><path d="M610 132 L660 260"/><path d="M350 124 H300"/><path d="M480 142 V250"/><path d="M610 94 H660"/><path d="M660 118 H610"/><path d="M730 142 V250"/><path d="M660 286 H610"/><path d="M350 124 H300"/></g>
+<g class="ghost"><path d="M790 142 V250"/><path d="M790 70 C790 20 170 20 170 70"/><path d="M170 250 V142"/><path d="M300 106 H350"/><path d="M610 132 L660 260"/><path d="M350 124 H300"/><path d="M480 142 V250"/><path d="M610 94 H660"/><path d="M660 118 H610"/><path d="M730 142 V250"/><path d="M660 286 H610"/></g>
 <g class="box"><rect x="40" y="70" width="260" height="72" rx="10"/><text class="bt" x="56" y="100">테스트 사이트</text><text class="bs" x="56" y="122">테스트 항목 · 채팅</text></g>
 <g class="box"><rect x="40" y="250" width="260" height="72" rx="10"/><text class="bt" x="56" y="280">테스터</text><text class="bs" x="56" y="302">써 보고, 본 것을 말해요</text></g>
 <g class="box hl"><rect x="350" y="70" width="260" height="72" rx="10"/><text class="bt" x="366" y="100">QA 에이전트 (AI)</text><text class="bs" x="366" y="122">테스터마다 하나씩</text></g>
@@ -66,6 +70,7 @@
 <g class="arrows s3"><path d="M480 142 V250" pathLength="1" marker-end="url(#a)"/></g>
 <g class="arrows s4"><path d="M610 94 H660" pathLength="1" marker-end="url(#a)"/><path d="M660 118 H610" pathLength="1" marker-end="url(#a)"/></g>
 <g class="arrows s5"><path d="M730 142 V250" pathLength="1" marker-end="url(#a)"/><path d="M660 286 H610" pathLength="1" marker-end="url(#a)"/><path d="M350 124 H300" pathLength="1" marker-end="url(#a)"/></g>
+
 <rect class="capbar" x="30" y="400" width="900" height="96" rx="10"/>
 <g class="cap c0"><text class="num" x="54" y="430">1</text><text class="ct" x="84" y="430">준비</text><text class="ct cs" x="84" y="454">개발 에이전트가 서비스 코드를 읽고, 테스트 항목과 안내를 만들어 테스트 사이트를 열어요</text></g>
 <g class="cap c1"><text class="num" x="54" y="430">2</text><text class="ct" x="84" y="430">제보</text><text class="ct cs" x="84" y="454">테스터는 항목을 따라 써 보다가, 이상한 점을 채팅으로 말해요 (스크린샷도 가능)</text></g>
