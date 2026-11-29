@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" role="img" aria-label="qa-hub 구성">
+<title>qa-hub 구성</title>
+<style>
+  :root { --bg: #f6f6f4; --panel: #ffffff; --zone: #eeeeea; --line: #d3d3ce; --ink: #1b1b1f; --mute: #6a6a72; --accent: #2f5bd3; --hl: #e9eefb }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141416; --panel: #1d1d21; --zone: #19191c; --line: #3a3a40; --ink: #ececef; --mute: #a3a3ab; --accent: #7c9cff; --hl: #1b2440 } }
+  text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans KR", "Malgun Gothic", sans-serif; fill: var(--ink) }
+  .bg { fill: var(--bg) }
+  .zone rect { fill: var(--zone); stroke: var(--line); stroke-dasharray: 4 4 }
+  .zt { font-size: 13px; font-weight: 700; fill: var(--mute); letter-spacing: .02em }
+  .box rect { fill: var(--panel); stroke: var(--line) }
+  .box.hl rect { fill: var(--hl); stroke: var(--accent) }
+  .bt { font-size: 17px; font-weight: 650 }
+  .bs { font-size: 13px; fill: var(--mute) }
+  .arrows path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: 1; stroke-linecap: round }
+  .ghost path { fill: none; stroke: var(--line); stroke-width: 1.6 }
+  .cap { opacity: 0 }
+  .ct { font-size: 16px; font-weight: 600 }
+  .ct.cs { font-weight: 400; font-size: 14px; fill: var(--mute) }
+  .num { font-size: 16px; font-weight: 700; fill: var(--accent) }
+  .capbar { fill: var(--panel); stroke: var(--line) }
+  #a path { fill: var(--accent) }
+  
+  @keyframes on { 0% { opacity: 0 } 0.67% { opacity: 1 } 15.67% { opacity: 1 } 17.00% { opacity: 0 } 100% { opacity: 0 } }
+  @keyframes draw { 0% { stroke-dashoffset: 1 } 5.83% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 0 } }
+  @keyframes cap { 0% { opacity: 0 } 1.00% { opacity: 1 } 15.67% { opacity: 1 } 16.67% { opacity: 0 } 100% { opacity: 0 } }
+  @keyframes dot { 0% { fill: var(--line) } 0.83% { fill: var(--accent) } 15.83% { fill: var(--accent) } 16.67% { fill: var(--line) } 100% { fill: var(--line) } }
+  .s0 { animation: on 20.4s linear 0s infinite both }
+  .s0 path { animation: draw 20.4s ease-out 0s infinite both }
+  .c0 { animation: cap 20.4s linear 0s infinite both }
+  .d0 { animation: dot 20.4s linear 0s infinite both }
+  .s1 { animation: on 20.4s linear 3.4s infinite both }
+  .s1 path { animation: draw 20.4s ease-out 3.4s infinite both }
+  .c1 { animation: cap 20.4s linear 3.4s infinite both }
+  .d1 { animation: dot 20.4s linear 3.4s infinite both }
+  .s2 { animation: on 20.4s linear 6.8s infinite both }
+  .s2 path { animation: draw 20.4s ease-out 6.8s infinite both }
+  .c2 { animation: cap 20.4s linear 6.8s infinite both }
+  .d2 { animation: dot 20.4s linear 6.8s infinite both }
+  .s3 { animation: on 20.4s linear 10.2s infinite both }
+  .s3 path { animation: draw 20.4s ease-out 10.2s infinite both }
+  .c3 { animation: cap 20.4s linear 10.2s infinite both }
+  .d3 { animation: dot 20.4s linear 10.2s infinite both }
+  .s4 { animation: on 20.4s linear 13.6s infinite both }
+  .s4 path { animation: draw 20.4s ease-out 13.6s infinite both }
+  .c4 { animation: cap 20.4s linear 13.6s infinite both }
+  .d4 { animation: dot 20.4s linear 13.6s infinite both }
+  .s5 { animation: on 20.4s linear 17s infinite both }
+  .s5 path { animation: draw 20.4s ease-out 17s infinite both }
+  .c5 { animation: cap 20.4s linear 17s infinite both }
+  .d5 { animation: dot 20.4s linear 17s infinite both }
+  @media (prefers-reduced-motion: reduce) { .arrows, .arrows path, .cap { animation: none !important } .arrows { opacity: 1 } .arrows path { stroke-dashoffset: 0 } .c0 { opacity: 1 } }
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<rect class="bg" width="960" height="640" rx="14"/>
+<g class="zone"><rect x="24" y="40" width="196" height="450" rx="14"/><text class="zt" x="38" y="64">테스터 브라우저</text></g>
+<g class="zone"><rect x="240" y="40" width="250" height="450" rx="14"/><text class="zt" x="254" y="64">CLOUDFLARE (무료 플랜 가능)</text></g>
+<g class="zone"><rect x="510" y="40" width="426" height="330" rx="14"/><text class="zt" x="524" y="64">개발자 PC</text></g>
+<g class="zone"><rect x="510" y="390" width="426" height="100" rx="14"/><text class="zt" x="524" y="414">GITHUB (선택)</text></g>
+<g class="ghost"><path d="M206 168 C236 168 224 112 254 112"/><path d="M274 144 C224 184 224 292 254 292"/><path d="M264 144 C204 204 214 382 254 382"/><path d="M206 192 C236 192 224 202 254 202"/><path d="M476 202 C506 202 494 122 524 122"/><path d="M619 144 V200"/><path d="M714 232 H732"/><path d="M674 264 V414"/><path d="M524 248 C484 248 516 292 476 292"/><path d="M714 208 L732 136"/><path d="M524 98 H476"/><path d="M254 216 C224 216 236 212 206 212"/></g>
+<g class="box"><rect x="38" y="150" width="168" height="64" rx="10"/><text class="bt" x="54" y="180">테스트 사이트</text><text class="bs" x="54" y="202">정적 페이지</text></g>
+<g class="box"><rect x="254" y="80" width="222" height="64" rx="10"/><text class="bt" x="270" y="110">Worker API</text><text class="bs" x="270" y="132">접속 코드 확인 · 저장</text></g>
+<g class="box"><rect x="254" y="170" width="222" height="64" rx="10"/><text class="bt" x="270" y="200">릴레이</text><text class="bs" x="270" y="222">Durable Object · WebSocket</text></g>
+<g class="box"><rect x="254" y="260" width="222" height="64" rx="10"/><text class="bt" x="270" y="290">D1 데이터베이스</text><text class="bs" x="270" y="312">케이스 · 채팅 · 티켓</text></g>
+<g class="box"><rect x="254" y="350" width="222" height="64" rx="10"/><text class="bt" x="270" y="380">KV</text><text class="bs" x="270" y="402">스크린샷</text></g>
+<g class="box"><rect x="524" y="80" width="190" height="64" rx="10"/><text class="bt" x="540" y="110">qa-hub serve</text><text class="bs" x="540" y="132">켜 두는 로컬 프로그램</text></g>
+<g class="box hl"><rect x="524" y="200" width="190" height="64" rx="10"/><text class="bt" x="540" y="230">QA 에이전트 ×N</text><text class="bs" x="540" y="252">claude -p · codex exec</text></g>
+<g class="box"><rect x="732" y="80" width="190" height="64" rx="10"/><text class="bt" x="748" y="110">개발 에이전트</text><text class="bs" x="748" y="132">질문에 답해요</text></g>
+<g class="box"><rect x="732" y="200" width="190" height="64" rx="10"/><text class="bt" x="748" y="230">프로젝트 폴더</text><text class="bs" x="748" y="252">코드 + .qa-hub/ 지식</text></g>
+<g class="box"><rect x="524" y="414" width="398" height="58" rx="10"/><text class="bt" x="540" y="444">GitHub Issues</text><text class="bs" x="540" y="466">티켓 저장소로 쓸 때</text></g>
+<g class="arrows s0"><path d="M206 168 C236 168 224 112 254 112" pathLength="1" marker-end="url(#a)"/><path d="M274 144 C224 184 224 292 254 292" pathLength="1" marker-end="url(#a)"/><path d="M264 144 C204 204 214 382 254 382" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s1"><path d="M206 192 C236 192 224 202 254 202" pathLength="1" marker-end="url(#a)"/><path d="M476 202 C506 202 494 122 524 122" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s2"><path d="M619 144 V200" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s3"><path d="M714 232 H732" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s4"><path d="M674 264 V414" pathLength="1" marker-end="url(#a)"/><path d="M524 248 C484 248 516 292 476 292" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s5"><path d="M714 208 L732 136" pathLength="1" marker-end="url(#a)"/><path d="M524 98 H476" pathLength="1" marker-end="url(#a)"/><path d="M254 216 C224 216 236 212 206 212" pathLength="1" marker-end="url(#a)"/></g>
+<rect class="capbar" x="30" y="520" width="900" height="96" rx="10"/>
+<g class="cap c0"><text class="num" x="54" y="550">1</text><text class="ct" x="84" y="550">테스터가 보낸 글과 스크린샷은 Cloudflare에 저장돼요</text><text class="ct cs" x="84" y="574">Worker가 접속 코드를 확인하고, 내용은 D1, 이미지는 KV에 둬요</text></g>
+<g class="cap c1"><text class="num" x="54" y="550">2</text><text class="ct" x="84" y="550">개발자 PC는 미리 연결해 둔 통로 하나로 받아요</text><text class="ct cs" x="84" y="574">qa-hub serve가 바깥으로 연결을 열어 두므로 PC에 들어오는 포트를 열 필요가 없어요</text></g>
+<g class="cap c2"><text class="num" x="54" y="550">3</text><text class="ct" x="84" y="550">qa-hub serve가 그 테스터의 QA 에이전트를 실행해요</text><text class="ct cs" x="84" y="574">개발자 본인의 Claude 또는 Codex 로그인으로 claude -p / codex exec를 돌려요</text></g>
+<g class="cap c3"><text class="num" x="54" y="550">4</text><text class="ct" x="84" y="550">QA 에이전트는 지식 문서와 코드를 읽기만 해요</text><text class="ct cs" x="84" y="574">.qa-hub/의 명세·FAQ·결정 기록을 먼저 찾고, 그다음 코드를 봐요. 파일은 고치지 않아요</text></g>
+<g class="cap c4"><text class="num" x="54" y="550">5</text><text class="ct" x="84" y="550">티켓은 GitHub Issues나 Cloudflare D1에 등록돼요</text><text class="ct cs" x="84" y="574">설정에서 고를 수 있어요. D1을 쓰면 테스트 사이트의 티켓 보드에 보여요</text></g>
+<g class="cap c5"><text class="num" x="54" y="550">6</text><text class="ct" x="84" y="550">모르는 건 개발 에이전트에게 묻고, 답장은 같은 길로 돌아가요</text><text class="ct cs" x="84" y="574">qa-hub serve → 릴레이 → 테스트 사이트. 개발 에이전트의 결정은 지식 문서에 쌓여요</text></g>
+<circle class="d0" cx="824" cy="545" r="4"/><circle class="d1" cx="840" cy="545" r="4"/><circle class="d2" cx="856" cy="545" r="4"/><circle class="d3" cx="872" cy="545" r="4"/><circle class="d4" cx="888" cy="545" r="4"/><circle class="d5" cx="904" cy="545" r="4"/>
+</svg>

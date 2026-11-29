@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" role="img" aria-label="qa-hub architecture">
+<title>qa-hub architecture</title>
+<style>
+  :root { --bg: #f6f6f4; --panel: #ffffff; --zone: #eeeeea; --line: #d3d3ce; --ink: #1b1b1f; --mute: #6a6a72; --accent: #2f5bd3; --hl: #e9eefb }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141416; --panel: #1d1d21; --zone: #19191c; --line: #3a3a40; --ink: #ececef; --mute: #a3a3ab; --accent: #7c9cff; --hl: #1b2440 } }
+  text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans KR", "Malgun Gothic", sans-serif; fill: var(--ink) }
+  .bg { fill: var(--bg) }
+  .zone rect { fill: var(--zone); stroke: var(--line); stroke-dasharray: 4 4 }
+  .zt { font-size: 13px; font-weight: 700; fill: var(--mute); letter-spacing: .02em }
+  .box rect { fill: var(--panel); stroke: var(--line) }
+  .box.hl rect { fill: var(--hl); stroke: var(--accent) }
+  .bt { font-size: 17px; font-weight: 650 }
+  .bs { font-size: 13px; fill: var(--mute) }
+  .arrows path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: 1; stroke-linecap: round }
+  .ghost path { fill: none; stroke: var(--line); stroke-width: 1.6 }
+  .cap { opacity: 0 }
+  .ct { font-size: 16px; font-weight: 600 }
+  .ct.cs { font-weight: 400; font-size: 14px; fill: var(--mute) }
+  .num { font-size: 16px; font-weight: 700; fill: var(--accent) }
+  .capbar { fill: var(--panel); stroke: var(--line) }
+  #a path { fill: var(--accent) }
+  
+  @keyframes on { 0% { opacity: 0 } 0.67% { opacity: 1 } 15.67% { opacity: 1 } 17.00% { opacity: 0 } 100% { opacity: 0 } }
+  @keyframes draw { 0% { stroke-dashoffset: 1 } 5.83% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 0 } }
+  @keyframes cap { 0% { opacity: 0 } 1.00% { opacity: 1 } 15.67% { opacity: 1 } 16.67% { opacity: 0 } 100% { opacity: 0 } }
+  @keyframes dot { 0% { fill: var(--line) } 0.83% { fill: var(--accent) } 15.83% { fill: var(--accent) } 16.67% { fill: var(--line) } 100% { fill: var(--line) } }
+  .s0 { animation: on 20.4s linear 0s infinite both }
+  .s0 path { animation: draw 20.4s ease-out 0s infinite both }
+  .c0 { animation: cap 20.4s linear 0s infinite both }
+  .d0 { animation: dot 20.4s linear 0s infinite both }
+  .s1 { animation: on 20.4s linear 3.4s infinite both }
+  .s1 path { animation: draw 20.4s ease-out 3.4s infinite both }
+  .c1 { animation: cap 20.4s linear 3.4s infinite both }
+  .d1 { animation: dot 20.4s linear 3.4s infinite both }
+  .s2 { animation: on 20.4s linear 6.8s infinite both }
+  .s2 path { animation: draw 20.4s ease-out 6.8s infinite both }
+  .c2 { animation: cap 20.4s linear 6.8s infinite both }
+  .d2 { animation: dot 20.4s linear 6.8s infinite both }
+  .s3 { animation: on 20.4s linear 10.2s infinite both }
+  .s3 path { animation: draw 20.4s ease-out 10.2s infinite both }
+  .c3 { animation: cap 20.4s linear 10.2s infinite both }
+  .d3 { animation: dot 20.4s linear 10.2s infinite both }
+  .s4 { animation: on 20.4s linear 13.6s infinite both }
+  .s4 path { animation: draw 20.4s ease-out 13.6s infinite both }
+  .c4 { animation: cap 20.4s linear 13.6s infinite both }
+  .d4 { animation: dot 20.4s linear 13.6s infinite both }
+  .s5 { animation: on 20.4s linear 17s infinite both }
+  .s5 path { animation: draw 20.4s ease-out 17s infinite both }
+  .c5 { animation: cap 20.4s linear 17s infinite both }
+  .d5 { animation: dot 20.4s linear 17s infinite both }
+  @media (prefers-reduced-motion: reduce) { .arrows, .arrows path, .cap { animation: none !important } .arrows { opacity: 1 } .arrows path { stroke-dashoffset: 0 } .c0 { opacity: 1 } }
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<rect class="bg" width="960" height="640" rx="14"/>
+<g class="zone"><rect x="24" y="40" width="196" height="450" rx="14"/><text class="zt" x="38" y="64">TESTER'S BROWSER</text></g>
+<g class="zone"><rect x="240" y="40" width="250" height="450" rx="14"/><text class="zt" x="254" y="64">CLOUDFLARE (free plan is fine)</text></g>
+<g class="zone"><rect x="510" y="40" width="426" height="330" rx="14"/><text class="zt" x="524" y="64">DEVELOPER'S PC</text></g>
+<g class="zone"><rect x="510" y="390" width="426" height="100" rx="14"/><text class="zt" x="524" y="414">GITHUB (optional)</text></g>
+<g class="ghost"><path d="M206 168 C236 168 224 112 254 112"/><path d="M274 144 C224 184 224 292 254 292"/><path d="M264 144 C204 204 214 382 254 382"/><path d="M206 192 C236 192 224 202 254 202"/><path d="M476 202 C506 202 494 122 524 122"/><path d="M619 144 V200"/><path d="M714 232 H732"/><path d="M674 264 V414"/><path d="M524 248 C484 248 516 292 476 292"/><path d="M714 208 L732 136"/><path d="M524 98 H476"/><path d="M254 216 C224 216 236 212 206 212"/></g>
+<g class="box"><rect x="38" y="150" width="168" height="64" rx="10"/><text class="bt" x="54" y="180">Test site</text><text class="bs" x="54" y="202">static pages</text></g>
+<g class="box"><rect x="254" y="80" width="222" height="64" rx="10"/><text class="bt" x="270" y="110">Worker API</text><text class="bs" x="270" y="132">access codes · storage</text></g>
+<g class="box"><rect x="254" y="170" width="222" height="64" rx="10"/><text class="bt" x="270" y="200">Relay</text><text class="bs" x="270" y="222">Durable Object · WebSocket</text></g>
+<g class="box"><rect x="254" y="260" width="222" height="64" rx="10"/><text class="bt" x="270" y="290">D1 database</text><text class="bs" x="270" y="312">cases · chat · tickets</text></g>
+<g class="box"><rect x="254" y="350" width="222" height="64" rx="10"/><text class="bt" x="270" y="380">KV</text><text class="bs" x="270" y="402">screenshots</text></g>
+<g class="box"><rect x="524" y="80" width="190" height="64" rx="10"/><text class="bt" x="540" y="110">qa-hub serve</text><text class="bs" x="540" y="132">local runtime</text></g>
+<g class="box hl"><rect x="524" y="200" width="190" height="64" rx="10"/><text class="bt" x="540" y="230">QA agents ×N</text><text class="bs" x="540" y="252">claude -p · codex exec</text></g>
+<g class="box"><rect x="732" y="80" width="190" height="64" rx="10"/><text class="bt" x="748" y="110">Your agent</text><text class="bs" x="748" y="132">answers questions</text></g>
+<g class="box"><rect x="732" y="200" width="190" height="64" rx="10"/><text class="bt" x="748" y="230">Project folder</text><text class="bs" x="748" y="252">code + .qa-hub/ knowledge</text></g>
+<g class="box"><rect x="524" y="414" width="398" height="58" rx="10"/><text class="bt" x="540" y="444">GitHub Issues</text><text class="bs" x="540" y="466">when tickets go to GitHub</text></g>
+<g class="arrows s0"><path d="M206 168 C236 168 224 112 254 112" pathLength="1" marker-end="url(#a)"/><path d="M274 144 C224 184 224 292 254 292" pathLength="1" marker-end="url(#a)"/><path d="M264 144 C204 204 214 382 254 382" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s1"><path d="M206 192 C236 192 224 202 254 202" pathLength="1" marker-end="url(#a)"/><path d="M476 202 C506 202 494 122 524 122" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s2"><path d="M619 144 V200" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s3"><path d="M714 232 H732" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s4"><path d="M674 264 V414" pathLength="1" marker-end="url(#a)"/><path d="M524 248 C484 248 516 292 476 292" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s5"><path d="M714 208 L732 136" pathLength="1" marker-end="url(#a)"/><path d="M524 98 H476" pathLength="1" marker-end="url(#a)"/><path d="M254 216 C224 216 236 212 206 212" pathLength="1" marker-end="url(#a)"/></g>
+<rect class="capbar" x="30" y="520" width="900" height="96" rx="10"/>
+<g class="cap c0"><text class="num" x="54" y="550">1</text><text class="ct" x="84" y="550">What a tester sends is stored on Cloudflare</text><text class="ct cs" x="84" y="574">The Worker checks the access code; text goes to D1, screenshots to KV</text></g>
+<g class="cap c1"><text class="num" x="54" y="550">2</text><text class="ct" x="84" y="550">Your PC receives it over one connection it opened itself</text><text class="ct cs" x="84" y="574">qa-hub serve connects outward, so you open no inbound ports on your PC</text></g>
+<g class="cap c2"><text class="num" x="54" y="550">3</text><text class="ct" x="84" y="550">qa-hub serve starts that tester's QA agent</text><text class="ct cs" x="84" y="574">claude -p / codex exec, on your own Claude or Codex login</text></g>
+<g class="cap c3"><text class="num" x="54" y="550">4</text><text class="ct" x="84" y="550">The QA agent only reads your knowledge files and code</text><text class="ct cs" x="84" y="574">It searches .qa-hub/ (spec, FAQ, past decisions) first, then the code. It changes no files</text></g>
+<g class="cap c4"><text class="num" x="54" y="550">5</text><text class="ct" x="84" y="550">Tickets go to GitHub Issues or Cloudflare D1</text><text class="ct cs" x="84" y="574">Your choice in the config. With D1 they show on the test site's ticket board</text></g>
+<g class="cap c5"><text class="num" x="54" y="550">6</text><text class="ct" x="84" y="550">Questions go to your agent; replies go back the same way</text><text class="ct cs" x="84" y="574">qa-hub serve → relay → test site. Your agent’s decisions are added to the knowledge files</text></g>
+<circle class="d0" cx="824" cy="545" r="4"/><circle class="d1" cx="840" cy="545" r="4"/><circle class="d2" cx="856" cy="545" r="4"/><circle class="d3" cx="872" cy="545" r="4"/><circle class="d4" cx="888" cy="545" r="4"/><circle class="d5" cx="904" cy="545" r="4"/>
+</svg>

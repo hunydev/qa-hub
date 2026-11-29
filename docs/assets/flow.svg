@@ -1,72 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="qa-hub: the QA loop">
-<title>qa-hub — the QA loop</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-label="How qa-hub works">
+<title>How qa-hub works</title>
 <style>
-  :root { --bg: #f6f6f4; --panel: #ffffff; --line: #d3d3ce; --ink: #1b1b1f; --mute: #6a6a72; --accent: #2f5bd3; --pass: #1a7f37 }
-  @media (prefers-color-scheme: dark) { :root { --bg: #141416; --panel: #1d1d21; --line: #3a3a40; --ink: #ececef; --mute: #a3a3ab; --accent: #7c9cff; --pass: #4ac26b } }
+  :root { --bg: #f6f6f4; --panel: #ffffff; --zone: #eeeeea; --line: #d3d3ce; --ink: #1b1b1f; --mute: #6a6a72; --accent: #2f5bd3; --hl: #e9eefb }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141416; --panel: #1d1d21; --zone: #19191c; --line: #3a3a40; --ink: #ececef; --mute: #a3a3ab; --accent: #7c9cff; --hl: #1b2440 } }
   text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans KR", "Malgun Gothic", sans-serif; fill: var(--ink) }
   .bg { fill: var(--bg) }
-  .col { font-size: 12px; font-weight: 600; fill: var(--mute); letter-spacing: .04em }
-  .lane { stroke: var(--line); stroke-dasharray: 3 5 }
+  .zone rect { fill: var(--zone); stroke: var(--line); stroke-dasharray: 4 4 }
+  .zt { font-size: 13px; font-weight: 700; fill: var(--mute); letter-spacing: .02em }
   .box rect { fill: var(--panel); stroke: var(--line) }
-  .bt { font-size: 15px; font-weight: 600 }
-  .bs { font-size: 12px; fill: var(--mute) }
-  .arrows path { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-dasharray: 400; stroke-linecap: round }
+  .box.hl rect { fill: var(--hl); stroke: var(--accent) }
+  .bt { font-size: 17px; font-weight: 650 }
+  .bs { font-size: 13px; fill: var(--mute) }
+  .arrows path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: 1; stroke-linecap: round }
+  .ghost path { fill: none; stroke: var(--line); stroke-width: 1.6 }
   .cap { opacity: 0 }
-  .ct { font-size: 15px }
-  .num { font-size: 15px; font-weight: 700; fill: var(--accent) }
+  .ct { font-size: 16px; font-weight: 600 }
+  .ct.cs { font-weight: 400; font-size: 14px; fill: var(--mute) }
+  .num { font-size: 16px; font-weight: 700; fill: var(--accent) }
   .capbar { fill: var(--panel); stroke: var(--line) }
   #a path { fill: var(--accent) }
   
-  @keyframes on { 0% { opacity: .12 } 1.33% { opacity: 1 } 15.33% { opacity: 1 } 17.50% { opacity: .12 } 100% { opacity: .12 } }
-  @keyframes draw { 0% { stroke-dashoffset: 400 } 6.67% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 0 } }
+  @keyframes on { 0% { opacity: 0 } 0.67% { opacity: 1 } 15.67% { opacity: 1 } 17.00% { opacity: 0 } 100% { opacity: 0 } }
+  @keyframes draw { 0% { stroke-dashoffset: 1 } 5.83% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 0 } }
   @keyframes cap { 0% { opacity: 0 } 1.00% { opacity: 1 } 15.67% { opacity: 1 } 16.67% { opacity: 0 } 100% { opacity: 0 } }
   @keyframes dot { 0% { fill: var(--line) } 0.83% { fill: var(--accent) } 15.83% { fill: var(--accent) } 16.67% { fill: var(--line) } 100% { fill: var(--line) } }
-  .s0 { animation: on 19.200000000000003s linear 0s infinite both }
-  .s0 path { animation: draw 19.200000000000003s ease-out 0s infinite }
-  .c0 { animation: cap 19.200000000000003s linear 0s infinite both }
-  .d0 { animation: dot 19.200000000000003s linear 0s infinite both }
-  .s1 { animation: on 19.200000000000003s linear 3.2s infinite both }
-  .s1 path { animation: draw 19.200000000000003s ease-out 3.2s infinite }
-  .c1 { animation: cap 19.200000000000003s linear 3.2s infinite both }
-  .d1 { animation: dot 19.200000000000003s linear 3.2s infinite both }
-  .s2 { animation: on 19.200000000000003s linear 6.4s infinite both }
-  .s2 path { animation: draw 19.200000000000003s ease-out 6.4s infinite }
-  .c2 { animation: cap 19.200000000000003s linear 6.4s infinite both }
-  .d2 { animation: dot 19.200000000000003s linear 6.4s infinite both }
-  .s3 { animation: on 19.200000000000003s linear 9.600000000000001s infinite both }
-  .s3 path { animation: draw 19.200000000000003s ease-out 9.600000000000001s infinite }
-  .c3 { animation: cap 19.200000000000003s linear 9.600000000000001s infinite both }
-  .d3 { animation: dot 19.200000000000003s linear 9.600000000000001s infinite both }
-  .s4 { animation: on 19.200000000000003s linear 12.8s infinite both }
-  .s4 path { animation: draw 19.200000000000003s ease-out 12.8s infinite }
-  .c4 { animation: cap 19.200000000000003s linear 12.8s infinite both }
-  .d4 { animation: dot 19.200000000000003s linear 12.8s infinite both }
-  .s5 { animation: on 19.200000000000003s linear 16s infinite both }
-  .s5 path { animation: draw 19.200000000000003s ease-out 16s infinite }
-  .c5 { animation: cap 19.200000000000003s linear 16s infinite both }
-  .d5 { animation: dot 19.200000000000003s linear 16s infinite both }
-  @media (prefers-reduced-motion: reduce) { .arrows, .arrows path { animation: none !important; opacity: 1; stroke-dashoffset: 0 } .cap { animation: none !important } .c0 { opacity: 1 } }
+  .s0 { animation: on 20.4s linear 0s infinite both }
+  .s0 path { animation: draw 20.4s ease-out 0s infinite both }
+  .c0 { animation: cap 20.4s linear 0s infinite both }
+  .d0 { animation: dot 20.4s linear 0s infinite both }
+  .s1 { animation: on 20.4s linear 3.4s infinite both }
+  .s1 path { animation: draw 20.4s ease-out 3.4s infinite both }
+  .c1 { animation: cap 20.4s linear 3.4s infinite both }
+  .d1 { animation: dot 20.4s linear 3.4s infinite both }
+  .s2 { animation: on 20.4s linear 6.8s infinite both }
+  .s2 path { animation: draw 20.4s ease-out 6.8s infinite both }
+  .c2 { animation: cap 20.4s linear 6.8s infinite both }
+  .d2 { animation: dot 20.4s linear 6.8s infinite both }
+  .s3 { animation: on 20.4s linear 10.2s infinite both }
+  .s3 path { animation: draw 20.4s ease-out 10.2s infinite both }
+  .c3 { animation: cap 20.4s linear 10.2s infinite both }
+  .d3 { animation: dot 20.4s linear 10.2s infinite both }
+  .s4 { animation: on 20.4s linear 13.6s infinite both }
+  .s4 path { animation: draw 20.4s ease-out 13.6s infinite both }
+  .c4 { animation: cap 20.4s linear 13.6s infinite both }
+  .d4 { animation: dot 20.4s linear 13.6s infinite both }
+  .s5 { animation: on 20.4s linear 17s infinite both }
+  .s5 path { animation: draw 20.4s ease-out 17s infinite both }
+  .c5 { animation: cap 20.4s linear 17s infinite both }
+  .d5 { animation: dot 20.4s linear 17s infinite both }
+  @media (prefers-reduced-motion: reduce) { .arrows, .arrows path, .cap { animation: none !important } .arrows { opacity: 1 } .arrows path { stroke-dashoffset: 0 } .c0 { opacity: 1 } }
 </style>
 <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
-<rect class="bg" width="960" height="560" rx="14"/>
-<text class="col" x="30" y="52">TESTER</text><text class="col" x="262" y="52">QA HUB · CLOUDFLARE</text><text class="col" x="494" y="52">DEVELOPER'S PC</text><text class="col" x="726" y="52">YOUR PROJECT</text>
-<line class="lane" x1="248" y1="70" x2="248" y2="450"/><line class="lane" x1="480" y1="70" x2="480" y2="450"/><line class="lane" x1="712" y1="70" x2="712" y2="450"/>
-<g class="box" id="app"><rect x="30" y="92" width="204" height="64" rx="10"/><text class="bt" x="46" y="120">App under test</text><text class="bs" x="46" y="140">staging · dev server</text></g><g class="box" id="panel"><rect x="30" y="228" width="204" height="64" rx="10"/><text class="bt" x="46" y="256">Hub panel</text><text class="bs" x="46" y="276">case · result · chat</text></g>
-<g class="box" id="content"><rect x="262" y="92" width="204" height="64" rx="10"/><text class="bt" x="278" y="120">Hub content</text><text class="bs" x="278" y="140">guide · spec · cases</text></g><g class="box" id="relay"><rect x="262" y="228" width="204" height="64" rx="10"/><text class="bt" x="278" y="256">Relay · storage</text><text class="bs" x="278" y="276">chat · tickets · images</text></g>
-<g class="box" id="agent"><rect x="494" y="92" width="204" height="64" rx="10"/><text class="bt" x="510" y="120">Your agent</text><text class="bs" x="510" y="140">supervisor · fixes</text></g><g class="box" id="serve"><rect x="494" y="228" width="204" height="64" rx="10"/><text class="bt" x="510" y="256">qa-hub serve</text><text class="bs" x="510" y="276">one outbound socket</text></g><g class="box" id="sub"><rect x="494" y="364" width="204" height="64" rx="10"/><text class="bt" x="510" y="392">Sub-session per tester</text><text class="bs" x="510" y="412">claude -p · codex exec</text></g>
-<g class="box" id="repo"><rect x="726" y="92" width="204" height="64" rx="10"/><text class="bt" x="742" y="120">Code + .qa-hub/</text><text class="bs" x="742" y="140">spec · knowledge</text></g><g class="box" id="tickets"><rect x="726" y="364" width="204" height="64" rx="10"/><text class="bt" x="742" y="392">Tickets</text><text class="bs" x="742" y="412">GitHub Issues · hub board</text></g>
-<g class="arrows s0"><path d="M698 114 H726" marker-end="url(#a)"/><path d="M726 136 H698" marker-end="url(#a)"/><path d="M494 124 H466" marker-end="url(#a)"/></g>
-<g class="arrows s1"><path d="M132 156 V228" marker-end="url(#a)"/><path d="M234 260 H262" marker-end="url(#a)"/></g>
-<g class="arrows s2"><path d="M466 260 H494" marker-end="url(#a)"/><path d="M596 292 V364" marker-end="url(#a)"/><path d="M698 384 C738 384 696 196 828 156" marker-end="url(#a)"/></g>
-<g class="arrows s3"><path d="M698 410 H726" marker-end="url(#a)"/><path d="M494 274 H466" marker-end="url(#a)"/><path d="M262 274 H234" marker-end="url(#a)"/></g>
-<g class="arrows s4"><path d="M636 364 C676 304 676 216 636 156" marker-end="url(#a)"/><path d="M556 156 C516 216 516 304 556 364" marker-end="url(#a)"/></g>
-<g class="arrows s5"><path d="M698 138 H726" marker-end="url(#a)"/><path d="M798 156 C768 216 728 260 698 260" marker-end="url(#a)"/><path d="M494 246 H466" marker-end="url(#a)"/><path d="M262 246 H234" marker-end="url(#a)"/></g>
-<rect class="capbar" x="30" y="476" width="900" height="56" rx="10"/>
-<g class="cap c0"><text class="num" x="54" y="512">1</text><text class="ct" x="84" y="512">Your agent reads the code, writes the spec, cases and knowledge, and publishes the hub</text></g>
-<g class="cap c1"><text class="num" x="54" y="512">2</text><text class="ct" x="84" y="512">A tester follows a case next to the app and reports what they saw — text or a screenshot</text></g>
-<g class="cap c2"><text class="num" x="54" y="512">3</text><text class="ct" x="84" y="512">qa-hub serve hands it to that tester’s sub-session: knowledge base first, then the code</text></g>
-<g class="cap c3"><text class="num" x="54" y="512">4</text><text class="ct" x="84" y="512">It asks back if needed, then files a ticket with the cause — or adds to an existing one</text></g>
-<g class="cap c4"><text class="num" x="54" y="512">5</text><text class="ct" x="84" y="512">Not in the spec? It asks your agent, which decides or asks you; the answer is remembered</text></g>
-<g class="cap c5"><text class="num" x="54" y="512">6</text><text class="ct" x="84" y="512">You fix it; a commit “fixes QA-3” asks the reporter to re-check → verified</text></g>
-<circle class="d0" cx="824" cy="507" r="4"/><circle class="d1" cx="840" cy="507" r="4"/><circle class="d2" cx="856" cy="507" r="4"/><circle class="d3" cx="872" cy="507" r="4"/><circle class="d4" cx="888" cy="507" r="4"/><circle class="d5" cx="904" cy="507" r="4"/>
+<rect class="bg" width="960" height="520" rx="14"/>
+
+<g class="ghost"><path d="M790 142 V250"/><path d="M790 70 C790 20 170 20 170 70"/><path d="M170 250 V142"/><path d="M300 106 H350"/><path d="M610 132 L660 260"/><path d="M350 124 H300"/><path d="M480 142 V250"/><path d="M610 94 H660"/><path d="M660 118 H610"/><path d="M730 142 V250"/><path d="M660 286 H610"/><path d="M350 124 H300"/></g>
+<g class="box"><rect x="40" y="70" width="260" height="72" rx="10"/><text class="bt" x="56" y="100">Test site</text><text class="bs" x="56" y="122">test steps · chat</text></g>
+<g class="box"><rect x="40" y="250" width="260" height="72" rx="10"/><text class="bt" x="56" y="280">Tester</text><text class="bs" x="56" y="302">tries the app, says what they saw</text></g>
+<g class="box hl"><rect x="350" y="70" width="260" height="72" rx="10"/><text class="bt" x="366" y="100">QA agent (AI)</text><text class="bs" x="366" y="122">one per tester</text></g>
+<g class="box"><rect x="350" y="250" width="260" height="72" rx="10"/><text class="bt" x="366" y="280">Bug tickets</text><text class="bs" x="366" y="302">GitHub Issues or a built-in board</text></g>
+<g class="box"><rect x="660" y="70" width="260" height="72" rx="10"/><text class="bt" x="676" y="100">Your agent</text><text class="bs" x="676" y="122">Claude Code · Codex</text></g>
+<g class="box"><rect x="660" y="250" width="260" height="72" rx="10"/><text class="bt" x="676" y="280">Your service code</text><text class="bs" x="676" y="302">read, never changed</text></g>
+<g class="arrows s0"><path d="M790 142 V250" pathLength="1" marker-end="url(#a)"/><path d="M790 70 C790 20 170 20 170 70" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s1"><path d="M170 250 V142" pathLength="1" marker-end="url(#a)"/><path d="M300 106 H350" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s2"><path d="M610 132 L660 260" pathLength="1" marker-end="url(#a)"/><path d="M350 124 H300" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s3"><path d="M480 142 V250" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s4"><path d="M610 94 H660" pathLength="1" marker-end="url(#a)"/><path d="M660 118 H610" pathLength="1" marker-end="url(#a)"/></g>
+<g class="arrows s5"><path d="M730 142 V250" pathLength="1" marker-end="url(#a)"/><path d="M660 286 H610" pathLength="1" marker-end="url(#a)"/><path d="M350 124 H300" pathLength="1" marker-end="url(#a)"/></g>
+<rect class="capbar" x="30" y="400" width="900" height="96" rx="10"/>
+<g class="cap c0"><text class="num" x="54" y="430">1</text><text class="ct" x="84" y="430">Set up</text><text class="ct cs" x="84" y="454">Your agent reads your code, writes the test steps and a guide, and opens the test site</text></g>
+<g class="cap c1"><text class="num" x="54" y="430">2</text><text class="ct" x="84" y="430">Report</text><text class="ct cs" x="84" y="454">A tester follows the steps and says in the chat what looks wrong (screenshots welcome)</text></g>
+<g class="cap c2"><text class="num" x="54" y="430">3</text><text class="ct" x="84" y="430">Find the cause</text><text class="ct cs" x="84" y="454">The QA agent asks back if needed, then reads your code and points at the cause</text></g>
+<g class="cap c3"><text class="num" x="54" y="430">4</text><text class="ct" x="84" y="430">Ticket</text><text class="ct cs" x="84" y="454">It files a bug ticket with the steps and the cause. The same bug reported twice stays one ticket</text></g>
+<g class="cap c4"><text class="num" x="54" y="430">5</text><text class="ct" x="84" y="430">Question</text><text class="ct cs" x="84" y="454">Anything nobody decided goes to your agent. The answer is remembered for next time</text></g>
+<g class="cap c5"><text class="num" x="54" y="430">6</text><text class="ct" x="84" y="430">Re-check</text><text class="ct cs" x="84" y="454">When you fix it, the tester who reported it is asked to check again</text></g>
+<circle class="d0" cx="824" cy="425" r="4"/><circle class="d1" cx="840" cy="425" r="4"/><circle class="d2" cx="856" cy="425" r="4"/><circle class="d3" cx="872" cy="425" r="4"/><circle class="d4" cx="888" cy="425" r="4"/><circle class="d5" cx="904" cy="425" r="4"/>
 </svg>
