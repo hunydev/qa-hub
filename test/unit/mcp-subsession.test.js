@@ -34,8 +34,8 @@ describe('sub-session MCP server', () => {
       });
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    mkdirSync(join(copy.dir, 'state'), { recursive: true });
-    writeFileSync(join(copy.dir, 'state', 'control.json'),
+    mkdirSync(copy.state, { recursive: true });
+    writeFileSync(join(copy.state, 'control.json'),
       JSON.stringify({ url: `http://127.0.0.1:${server.address().port}`, token: 'test-token' }));
     client = new Client({ name: 'test', version: '0' });
     await client.connect(new StdioClientTransport({

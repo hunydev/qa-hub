@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // qa-hub — local runtime CLI. Run from inside a project that has .qa-hub/ (or pass --instance <dir>).
-import { existsSync, unlinkSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, renameSync, statSync, unlinkSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { cp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
-import { join, relative, resolve, dirname } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { HARNESS, parseArgs, run, duration, readableCode } from './lib/util.js';
+import { HARNESS, parseArgs, run, duration, readableCode, sleep } from './lib/util.js';
 import { loadInstance, CONFIG_FILE } from './lib/instance.js';
 import { hubApi } from './lib/api.js';
 import { controlClient } from './lib/control.js';
@@ -30,9 +32,9 @@ const HELP = `qa-hub — let your coding agent run human QA
 Setup
   init [--name N] [--language ko|en] [--timezone Asia/Seoul] [--tracker github|builtin] [--repo owner/name] [--runner claude|codex] [--agent claude-code|codex]
   doctor                         check tools, logins, config, content, Worker, tracker
-  infra secrets [--rotate]       create access/admin/daemon secrets (state/secrets.json, state/worker-secrets.json)
+  infra secrets [--rotate]       create access/admin/daemon secrets (secrets.json in the local state folder)
   infra config --d1 ID --kv ID [--name qa-hub-x] [--origins url,url] [--assets] [--local-origin]
-                                 write state/worker/wrangler.jsonc for this instance
+                                 write worker/wrangler.jsonc in the local state folder
   infra commands                 print the wrangler commands to run
   hub build [--out DIR]          build the hub site with this instance's apiBase
   hub pages --repo owner/name [--force]
@@ -49,13 +51,15 @@ Setup
   publish                        upload hub content (guide, spec, areas, cases) to the Worker
 
 Running QA
-  serve                          local runtime: relay + sub-sessions + question box (keep it running; one per hub)
+  serve [--detach]               local runtime: relay + sub-sessions + question box (keep it running; one per hub)
+                                 --detach: run in the background, log to serve.log in the state folder
   stop                           stop the qa-hub serve started from this project
   watch [--once] [--batch 15m] [--timeout 10m] [--kinds question,ticket_created] [--json]
                                  print events for the supervisor (one line each). --once exits after the first event (batch)
   questions                      open questions from sub-sessions
   answer ID --decision bug|intended|undecided --note "..." [--tester-message "..."] [--by human]
-  status                         overview for the developer (incl. sub-session usage today)
+  status                         overview for the developer (incl. serve, state folder, sub-session usage today)
+  session reset NAME|CLIENT_ID   that tester's next message starts a new sub-session (when one is stuck)
   usage [--days 7] [--json]      sub-session turns, time, cost and failures per day and per tester
   ticket KEY STATE [--note "..."]   STATE: fix-ready | closed | open | reopened  (fix-ready asks the reporter to re-verify)
   invite NAME                    a personal access code for one tester (the name is fixed; shown once)
@@ -88,7 +92,7 @@ async function main() {
       r.errors.forEach((e) => out(`error: ${e}`));
       r.warnings.forEach((w) => out(`warning: ${w}`));
       out(r.errors.length ? `${r.errors.length} error(s)` : 'ok');
-      process.exit(r.errors.length ? 1 : 0);
+      return process.exit(r.errors.length ? 1 : 0);
     }
     case 'publish': {
       const i = await inst();
@@ -117,12 +121,16 @@ async function main() {
       const i = await inst();
       const running = await serveRunning(i);
       if (running) die(`qa-hub serve is already running for this project (pid ${running.pid}). Stop it first: qa-hub stop`);
+      if (args.detach) return detach(i);
       return (await import('./serve.js')).serve(i);
     }
     case 'stop': {
       const i = await inst();
       const running = await serveRunning(i);
-      if (!running) return out('qa-hub serve is not running for this project');
+      if (!running) {
+        if (existsSync(i.state('control.json'))) unlinkSync(i.state('control.json')); // left by a serve that is gone
+        return out('qa-hub serve is not running for this project');
+      }
       try {
         process.kill(running.pid);
       } catch (e) {
@@ -152,6 +160,9 @@ async function main() {
     }
     case 'status': {
       const i = await inst();
+      const running = await serveRunning(i);
+      out(running ? `serve: running (pid ${running.pid}) — log ${i.state('serve.log')} if started with --detach` : 'serve: NOT running — start it: qa-hub serve --detach');
+      out(`state: ${i.stateDir}`);
       const o = await overview(i);
       out(summarize(o));
       const turns = readTurns(i.state('turns.jsonl'));
@@ -159,6 +170,22 @@ async function main() {
       const gaps = await createKnowledge(i).gaps();
       if (gaps.length) out(`Knowledge gaps: ${gaps.length} tester question(s) answered from the code — add them to the FAQ (qa-hub knowledge gaps)`);
       return;
+    }
+    case 'session': {
+      const who = rest.slice(1).join(' ').trim();
+      if (rest[0] !== 'reset' || !who) die('usage: qa-hub session reset <tester name|client id>');
+      const i = await inst();
+      let reset;
+      if (await serveRunning(i)) ({ reset } = await (await controlClient(i)).post('/sessions/reset', { tester: who }));
+      else {
+        const file = i.state('sessions.json');
+        const sessions = existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) : {};
+        reset = Object.keys(sessions).filter((id) => id === who || sessions[id].name === who).map((id) => ({ clientId: id, name: sessions[id].name }));
+        reset.forEach((x) => delete sessions[x.clientId]);
+        if (reset.length) await writeFile(file, JSON.stringify(sessions, null, 2));
+      }
+      if (!reset.length) die(`no sub-session for "${who}" (names: qa-hub usage)`);
+      return out(`reset: ${reset.map((x) => `${x.name} (${x.clientId})`).join(', ')} — the next message starts a new sub-session; the chat history stays`);
     }
     case 'invite': {
       const name = rest.join(' ').trim();
@@ -254,6 +281,36 @@ async function serveRunning(i) {
   } catch {
     return null; // stale control.json from a serve that is gone
   }
+}
+
+/** serve --detach: start serve as a background process that outlives this shell, logging to serve.log */
+async function detach(i) {
+  const logFile = i.state('serve.log');
+  try {
+    if (statSync(logFile).size > 5e6) renameSync(logFile, `${logFile}.1`);
+  } catch {
+    /* no log yet */
+  }
+  const fd = openSync(logFile, 'a');
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve', ...(args.instance ? ['--instance', args.instance] : [])], {
+    cwd: process.cwd(), detached: true, stdio: ['ignore', fd, fd], windowsHide: true,
+  });
+  closeSync(fd);
+  let exited = null;
+  child.on('exit', (code) => (exited = code));
+  child.unref();
+  for (let t = 0; t < 120 && exited === null; t++) {
+    await sleep(500);
+    const r = await serveRunning(i);
+    if (r?.pid === child.pid) {
+      out(`qa-hub serve started in the background (pid ${child.pid})`);
+      out(`log: ${logFile}`);
+      out('check: qa-hub status · stop: qa-hub stop');
+      process.exit(0);
+    }
+  }
+  const tail = readFileSync(logFile, 'utf8').trim().split('\n').slice(-15).join('\n');
+  die(`${exited === null ? 'serve did not answer within 60 s' : `serve exited (code ${exited})`}. Last lines of ${logFile}:\n${tail}`);
 }
 
 async function overview(i) {

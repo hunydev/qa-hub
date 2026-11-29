@@ -5,6 +5,7 @@ import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, re
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { HARNESS, run, sleep } from '../../runtime/lib/util.js';
+import { stateDirFor } from '../../runtime/lib/instance.js';
 
 export const CLI = join(HARNESS, 'runtime', 'cli.js');
 export const FAKE_CLAUDE = join(HARNESS, 'test', 'fixtures', process.platform === 'win32' ? 'fake-claude.cmd' : 'fake-claude.js');
@@ -61,7 +62,6 @@ export async function startStack(o = {}) {
   mkdirSync(work, { recursive: true });
   const root = join(work, 'huddle');
   const dir = join(root, '.qa-hub');
-  const workerDir = join(dir, 'state', 'worker');
   const persist = join(work, 'wrangler-state');
   const procs = [];
   const logs = { wrangler: '', serve: '' };
@@ -78,6 +78,10 @@ export async function startStack(o = {}) {
 
   rmSync(root, { recursive: true, force: true });
   cpSync(join(HARNESS, 'examples', 'huddle'), root, { recursive: true, filter: (s) => !s.includes(`${sep}.qa-hub${sep}state`) });
+  // local state goes to a folder of this run, not the user's own state home (inherited by qa-hub and serve)
+  process.env.QA_HUB_STATE_HOME = join(work, 'state-home');
+  const state = stateDirFor(dir);
+  const workerDir = join(state, 'worker');
   if (process.platform !== 'win32') chmodSync(join(HARNESS, 'test', 'fixtures', 'fake-claude.js'), 0o755);
   const cfgFile = join(dir, 'qa-hub.config.json');
   const cfg = JSON.parse(readFileSync(cfgFile, 'utf8'));
@@ -88,10 +92,11 @@ export async function startStack(o = {}) {
   cfg.reverify = { on: 'merge', interval: '2s' }; // the fix watch reacts quickly in tests
   writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
 
-  await qa('infra', 'config', '--d1', '00000000-0000-4000-8000-000000000000', '--kv', '0'.repeat(32), '--assets');
+  // --origins: a hub site on another origin (GitHub Pages), for the CORS checks
+  await qa('infra', 'config', '--d1', '00000000-0000-4000-8000-000000000000', '--kv', '0'.repeat(32), '--assets', '--origins', 'http://hub.example.test');
   await qa('infra', 'secrets');
   await qa('hub', 'build');
-  const secrets = JSON.parse(readFileSync(join(dir, 'state', 'secrets.json'), 'utf8'));
+  const secrets = JSON.parse(readFileSync(join(state, 'secrets.json'), 'utf8'));
   const bulk = JSON.parse(readFileSync(join(workerDir, 'secrets.json'), 'utf8'));
   writeFileSync(join(workerDir, '.dev.vars'), Object.entries(bulk).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join('\n'));
   copyFileSync(join(HARNESS, 'worker', 'schema.sql'), join(workerDir, 'schema.sql'));
@@ -177,6 +182,6 @@ export async function startStack(o = {}) {
     if (!keep && !o.work) rmSync(work, { recursive: true, force: true, maxRetries: 5 });
   }
 
-  return { api, port, work, root, dir, workerDir, secrets, logs, qa, as, get, upload, tester, stop, startServe, stopServe,
+  return { api, port, work, root, dir, state, workerDir, secrets, logs, qa, as, get, upload, tester, stop, startServe, stopServe,
     servePid: () => serveProc?.pid, exists: (p) => existsSync(join(dir, p)) };
 }

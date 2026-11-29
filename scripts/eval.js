@@ -155,7 +155,7 @@ for (const sc of scenarios) {
 ac.abort();
 
 // ---- turn metrics (serve writes one line per sub-session turn) ----
-const turns = readFileSync(join(stack.dir, 'state', 'turns.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
+const turns = readFileSync(join(stack.state, 'turns.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
   .filter((x) => x.clientId.startsWith(`eval-${runId}`));
 for (const r of results) {
   const ts = turns.filter((x) => x.clientId === r.clientId);

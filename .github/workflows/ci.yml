@@ -28,12 +28,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run lint
       - run: npm test
 
   e2e:
-    name: e2e (local Worker + serve + fake sub-session)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Windows too: most developers run serve there (spawning .cmd shims, paths with drive letters, the state folder
+    # under %LOCALAPPDATA%)
+    name: e2e (${{ matrix.os }}, local Worker + serve + fake sub-session)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,5 +48,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm install -g wrangler@4
+      - run: npm install -g wrangler@4.169.0
       - run: npm run e2e -- --wrangler wrangler

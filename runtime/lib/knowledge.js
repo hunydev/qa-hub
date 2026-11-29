@@ -10,7 +10,7 @@
 // No embeddings, no API keys, no network: the index is rebuilt in memory whenever a source file changes.
 // decisions.md is appended by `qa-hub serve` each time the supervisor answers a question, so the next
 // similar report is answered from the knowledge base instead of asking again.
-// Tester questions a sub-session had to answer from the code are logged (state/knowledge-gaps.jsonl) → `qa-hub knowledge gaps`.
+// Tester questions a sub-session had to answer from the code are logged (knowledge-gaps.jsonl in the local state folder) → `qa-hub knowledge gaps`.
 // `qa-hub knowledge promote` moves a settled decision into the spec / FAQ / known issues.
 import { existsSync, statSync, readdirSync, readFileSync } from 'node:fs';
 import { appendFile, readFile, writeFile, mkdir } from 'node:fs/promises';

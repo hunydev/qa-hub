@@ -29,7 +29,7 @@
 //   DELETE /api/invites/:id               revoke: the code stops working, open chats close      daemon|admin
 //   GET  /ws                              WebSocket → Relay
 import { Relay } from './relay.js';
-import { safeEqual, now, CLIENT_ID, SHOT_KEY, testerAuth, hubSettings, randomCode, sha256hex, ticketForTester, namesOnly } from './util.js';
+import { safeEqual, now, CLIENT_ID, testerAuth, hubSettings, randomCode, sha256hex, ticketForTester, namesOnly } from './util.js';
 
 export { Relay };
 
@@ -64,7 +64,7 @@ async function route(req, env, url) {
   const notify = (to, msg) => relay.fetch('https://relay/send', { method: 'POST', body: JSON.stringify({ to, msg }) });
 
   if (p === '/ws') return relay.fetch(req);
-  if (p === '/api/health') return json({ ok: true, version: '0.1.11' });
+  if (p === '/api/health') return json({ ok: true, version: '0.1.12' });
 
   const shot = p.match(/^\/shots\/([\w-]{10,80})$/);
   if (shot && req.method === 'GET') {

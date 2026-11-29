@@ -2,14 +2,16 @@
 
 ## 4.1 Start the runtime
 
-`qa-hub serve` must run for the whole QA period on the developer's PC, **once per hub**. Start it as a long-running
-process that outlives your agent session, with its log in a file, and check the log:
+`qa-hub serve` must run for the whole QA period on the developer's PC, **once per hub**. Start it in the background so
+it outlives your agent session (any agent, any OS):
 
-| Where | Start | Stop |
-|---|---|---|
-| Windows (PowerShell) | `Start-Process node -ArgumentList '<harness>/runtime/cli.js','serve' -WorkingDirectory <project> -WindowStyle Hidden -RedirectStandardError <project>/.qa-hub/state/serve.log` | `qa-hub stop` |
-| macOS / Linux | `nohup qa-hub serve > .qa-hub/state/serve.log 2>&1 &` | `qa-hub stop` |
-| Claude Code | the same command with `run_in_background` (it ends with the session — prefer the line above for a QA period) | `qa-hub stop` |
+```bash
+qa-hub serve --detach     # waits until it is up, prints its pid and log file, then returns
+qa-hub status             # first line: serve running (pid …) or NOT running
+qa-hub stop               # at the end of QA, or before starting it again
+```
+The log is `serve.log` in the local state folder (`qa-hub status` prints the folder). After a reboot, run
+`qa-hub serve --detach` again. `qa-hub serve` without `--detach` runs in the foreground (for watching it live).
 
 `serve` refuses to start when one is already running for the project, and a second `serve` on the same hub (another
 terminal or PC) makes the first one stop with a clear message. `qa-hub status` works whether or not it runs.
@@ -39,7 +41,7 @@ Expect: a follow-up question or a ticket, and a `NEW TICKET` event for you. Clos
 Draft a message for the developer to send (in `config.language`):
 - what to test and until when (`service.version`, dates)
 - hub URL (`hub.siteUrl`, or `hub.apiBase` in worker-assets mode) and an access code: either the shared one
-  (`.qa-hub/state/secrets.json` → `accessCode`) or, better, a **personal code per tester**: `qa-hub invite "김민지"`
+  (`secrets.json` in the local state folder → `accessCode`) or, better, a **personal code per tester**: `qa-hub invite "김민지"`
   prints a code that only works with that name. Send each tester their own code (not in a group channel).
   `qa-hub revoke "김민지"` turns it off and closes their open chat; `qa-hub invites` lists them. With personal codes
   for everyone, set `hub.sharedCode: false` and `qa-hub publish` so the shared code stops working.

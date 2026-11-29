@@ -14,7 +14,7 @@
 | **지식 베이스** | `.qa-hub/knowledge/`와 명세·케이스를 로컬 BM25로 검색합니다(한국어 2글자 단위, 동의어 `aliases.yml`). 결정은 자동으로 쌓이고, 코드를 읽어 답한 질문은 FAQ 후보가 됩니다(`knowledge gaps`, `knowledge promote`) |
 | **감독** | 개발 에이전트는 `qa-hub watch`나 MCP 서버 `qa-hub mcp supervisor`로 질문과 이벤트를 받습니다 |
 | **재확인** | `reverify.on`: `merge`(기본), `deploy`, `off` |
-| **운영** | 턴 기록(`state/turns.jsonl`), `qa-hub usage`, 하루 예산(`subsession.budget`), 실패하거나 느린 턴 알림 |
+| **운영** | 턴 기록(로컬 상태 폴더의 `turns.jsonl`), `qa-hub usage`, 하루 예산(`subsession.budget`), 실패하거나 느린 턴 알림 |
 | **접근 관리** | 공용 코드 또는 테스터별 개인 코드(`qa-hub invite`, SHA-256으로만 저장, 바로 회수 가능), `hub.sharedCode: false`, CSP·프레임 차단, 첨부 이미지 보관 기간(`hub.imageRetentionDays`) |
 
 ```

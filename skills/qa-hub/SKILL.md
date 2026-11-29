@@ -10,4 +10,4 @@ description: Hand the current project to human testers with qa-hub — set up a 
 3. During QA you are the supervisor: keep `qa-hub watch --once` running in the background and answer questions
    with `qa-hub answer` (see `guide/05-supervise.md`).
 
-The human does every login and approval. Ask before creating external resources. Never commit `.qa-hub/state/`.
+The human does every login and approval. Ask before creating external resources. Never commit secrets (they live in the local state folder outside the project; `qa-hub status` shows where).

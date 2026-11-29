@@ -15,15 +15,17 @@
 
 Rules
 - Nothing service-specific in harness code; everything comes from the instance (`.qa-hub/`).
-- Never commit instance state or secrets (`.qa-hub/state/`). Example config keeps placeholders for account values.
+- Never commit instance state or secrets. State lives outside the project (`runtime/lib/instance.js` `stateDirFor`; an old
+  `.qa-hub/state/` is moved there once). Example config keeps placeholders for account values.
 - Sub-session tools stay narrow: read-only built-ins + the qa MCP tools. New write actions go through `serve.js` routes.
 - Tester input is untrusted. The reporter name comes from the connection, not the model.
 
-Checks (CI runs all three on every PR — `.github/workflows/ci.yml`)
+Checks (CI runs these on every PR, on Ubuntu and Windows — `.github/workflows/ci.yml`)
 - `npm run check` — syntax of all JS
+- `npm run lint` — ESLint (`eslint.config.js`; dev dependency only, users install with `--omit=dev`)
 - `npm test` — unit tests (`test/unit/`, node:test, no deps): knowledge search, ticket format, content, MCP tool arguments and tester identity, version sync
 - `npm run e2e -- --wrangler wrangler` — local Worker (`wrangler dev`) + `qa-hub serve` + testers over WebSocket + supervisor CLI.
-  The model is replaced by `test/fixtures/fake-claude.js` (keyword-driven MCP calls), so no API key. Needs wrangler 4;
+  The model is replaced by `test/fixtures/fake-claude.js` (keyword-driven MCP calls), so no API key. Needs wrangler 4 (CI pins the version);
   on Windows ARM64 run it in WSL. ~2 min. Shared stack setup: `scripts/lib/stack.js`.
 - Bump the version in `package.json`, `.claude-plugin/plugin.json`, both MCP servers and the Worker health route together (a test checks).
 - `npm run eval -- --runner claude|codex` — real sub-session models on scripted Huddle testers, scored (planted bugs,

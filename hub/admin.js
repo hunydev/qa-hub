@@ -1,5 +1,5 @@
 // Developer page: what needs you first (questions, spec decisions), then tickets with their full report, testers, progress.
-import { $, $$, store, esc, md, api, connectRelay, t, setLang, applyI18n, applyTheme, messageEl, fmtTime } from './common.js';
+import { $, $$, store, esc, md, api, connectRelay, t, setLang, applyI18n, applyTheme, messageEl, fmtTime, notify, keyboardClicks } from './common.js';
 
 const L = {
   en: {
@@ -53,6 +53,7 @@ const OPEN = (x) => !['closed', 'verified'].includes(x.state);
 const label = (x) => (x.tracker === 'github' ? `#${x.number}` : x.key);
 const title = (x) => String(x.title ?? '').replace(/^\[QA\]\s*/, '');
 applyI18n();
+keyboardClicks();
 
 $('#gate-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -141,9 +142,9 @@ function render() {
   $('#needs-count').textContent = openQ.length + specT.length || '';
   $('#needs').innerHTML =
     [
-      ...openQ.map((q) => `<li class="row click ${sel('q', q.id)}" data-sel="q:${esc(q.id)}"><span class="dot blocked"></span>
+      ...openQ.map((q) => `<li role="button" tabindex="0" class="row click ${sel('q', q.id)}" data-sel="q:${esc(q.id)}"><span class="dot blocked"></span>
         <span class="key">${l('question')}</span><span class="grow">${esc(q.question)}</span><span class="meta">${esc(q.tester)} · ${esc(fmtTime(q.createdAt, tz(), 'time'))}</span></li>`),
-      ...specT.map((x) => `<li class="row click ${sel('t', x.key)}" data-sel="t:${esc(x.key)}"><span class="dot spec"></span>
+      ...specT.map((x) => `<li role="button" tabindex="0" class="row click ${sel('t', x.key)}" data-sel="t:${esc(x.key)}"><span class="dot spec"></span>
         <span class="key">${esc(label(x))}</span><span class="grow">${esc(title(x))}</span><span class="meta">${l('needsSpec')}</span></li>`),
     ].join('') || `<li class="empty">${l('nothing')}</li>`;
 
@@ -156,7 +157,7 @@ function render() {
   const st = t('state');
   const list = d.tickets.filter(F[state.filter]);
   $('#tickets').innerHTML =
-    list.map((x) => `<li class="row click ${sel('t', x.key)} ${OPEN(x) ? '' : 'done'}" data-sel="t:${esc(x.key)}">
+    list.map((x) => `<li role="button" tabindex="0" class="row click ${sel('t', x.key)} ${OPEN(x) ? '' : 'done'}" data-sel="t:${esc(x.key)}">
       <span class="dot ${x.needsSpec && OPEN(x) ? 'spec' : x.state}" title="${esc(st[x.state] ?? x.state)}"></span>
       <span class="key">${esc(label(x))}</span><span class="grow">${esc(title(x))}</span>
       <span class="meta">${esc((x.severity ?? '').replace('severity:', ''))}</span>
@@ -166,7 +167,7 @@ function render() {
   // testers
   $('#tester-count').textContent = ppl.length || '';
   $('#testers').innerHTML = ppl
-    .map((p) => `<li class="row click ${sel('p', p.name)}" data-sel="p:${esc(p.name)}"><span class="dot ${p.online ? 'on' : 'off'}"></span>
+    .map((p) => `<li role="button" tabindex="0" class="row click ${sel('p', p.name)}" data-sel="p:${esc(p.name)}"><span class="dot ${p.online ? 'on' : 'off'}"></span>
       <span class="grow">${esc(p.name)}</span><span class="meta">${l('msgs', p.messages)}${p.clients.length > 1 ? ` · ${l('devices', p.clients.length)}` : ''} · ${esc(fmtTime(p.lastSeen, tz()))}</span></li>`)
     .join('');
 
@@ -204,7 +205,7 @@ $('#invite-form').addEventListener('submit', async (e) => {
     $('#invite-new').classList.remove('hidden');
     await load();
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
   }
 });
 $('#invites').addEventListener('click', async (e) => {
@@ -214,7 +215,7 @@ $('#invites').addEventListener('click', async (e) => {
     await call(`/api/invites/${encodeURIComponent(b.dataset.revoke)}`, { method: 'DELETE' });
     await load();
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
   }
 });
 
@@ -285,7 +286,7 @@ function showQuestion(q) {
       state.sel = null;
       await load();
     } catch (err) {
-      alert(err.message);
+      notify(err.message);
       f.querySelector('button').disabled = false;
     }
   });
@@ -329,7 +330,7 @@ async function showTicket(key) {
       await load();
       await showTicket(x.key);
     } catch (err) {
-      alert(err.message);
+      notify(err.message);
       e.target.disabled = false;
     }
   });

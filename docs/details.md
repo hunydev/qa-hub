@@ -14,7 +14,7 @@ The details behind the [README](../README.md). Words used here: a **sub-session*
 | **Knowledge base** | `.qa-hub/knowledge/` + spec + cases, local BM25 search with Korean bigrams and synonyms (`aliases.yml`). Decisions are appended; questions answered from the code become FAQ candidates (`knowledge gaps`, `knowledge promote`) |
 | **Supervisor** | your agent gets questions and events through `qa-hub watch` or the `qa-hub mcp supervisor` MCP server |
 | **Re-check** | `reverify.on`: `merge` (default), `deploy` or `off` |
-| **Operations** | per-turn log (`state/turns.jsonl`), `qa-hub usage`, a daily budget (`subsession.budget`), alerts for failed or slow turns |
+| **Operations** | per-turn log (`turns.jsonl` in the local state folder), `qa-hub usage`, a daily budget (`subsession.budget`), alerts for failed or slow turns |
 | **Access** | a shared code or personal codes per tester (`qa-hub invite`, stored as SHA-256, revocable at once), `hub.sharedCode: false`, CSP and frame blocking, image retention (`hub.imageRetentionDays`) |
 
 ```

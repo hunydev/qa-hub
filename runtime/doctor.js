@@ -44,7 +44,7 @@ export async function doctor(args) {
   const ks = await createKnowledge(inst).stats();
   if (!kw.length) ok(`knowledge: ${ks.chunks} chunks from ${ks.files} files (${Object.entries(ks.bySource).map(([k, n]) => `${k} ${n}`).join(', ')})${ks.aliasGroups ? ` · ${ks.aliasGroups} alias groups` : ''}`);
   if (existsSync(join(inst.root, '.gitignore')) || existsSync(join(inst.dir, '.gitignore'))) ok('.gitignore present');
-  if (!existsSync(join(inst.dir, '.gitignore'))) warn('.qa-hub/.gitignore missing — make sure state/ is not committed');
+  if (!existsSync(join(inst.dir, '.gitignore'))) warn('.qa-hub/.gitignore missing — the template ignores generated files (tickets.csv, an old state/ folder)');
 
   section('secrets');
   const s = inst.secrets;
@@ -88,9 +88,9 @@ export async function doctor(args) {
       const mine = JSON.parse(readFileSync(join(HARNESS, 'package.json'), 'utf8')).version;
       h.version === mine
         ? ok(`${base} (v${h.version})`)
-        : warn(`${base} runs Worker v${h.version ?? '?'}, harness is v${mine} — redeploy: wrangler deploy --config .qa-hub/state/worker/wrangler.jsonc`);
+        : warn(`${base} runs Worker v${h.version ?? '?'}, harness is v${mine} — redeploy: wrangler deploy --config "${inst.state('worker', 'wrangler.jsonc')}"`);
       const r = await fetch(`${base}/api/admin/overview`, { headers: { authorization: `Bearer ${s.daemonToken}` } });
-      r.ok ? ok('daemon token accepted') : bad(`daemon token rejected (${r.status})`, 'wrangler secret bulk state/worker/secrets.json');
+      r.ok ? ok('daemon token accepted') : bad(`daemon token rejected (${r.status})`, `wrangler secret bulk "${inst.state('worker', 'secrets.json')}"`);
       const inv = await fetch(`${base}/api/invites`, { headers: { authorization: `Bearer ${s.daemonToken}` } });
       inv.ok ? ok(`personal codes: ${(await inv.json()).filter((x) => !x.revokedAt).length} active`)
         : warn(`personal codes unavailable (${inv.status}) — apply the schema again: wrangler d1 execute … --remote --file worker/schema.sql`);
@@ -108,7 +108,8 @@ export async function doctor(args) {
   const wake = cfg.supervisor?.wake ?? '?';
   ok(`agent ${agent}, wake mode ${wake}`);
   if (agent === 'codex' && wake === 'background') warn('Codex does not react when a background process ends (0.169) — use wake "wait-loop" or "manual"');
-  existsSync(inst.state('control.json')) ? ok('qa-hub serve has run (control.json present)') : warn('qa-hub serve not started yet');
+  ok(`local state: ${inst.stateDir}`);
+  existsSync(inst.state('control.json')) ? ok('qa-hub serve has run (control.json present; qa-hub status tells if it still runs)') : warn('qa-hub serve not started yet (qa-hub serve --detach)');
 
   return finish();
 

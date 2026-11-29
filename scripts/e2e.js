@@ -17,6 +17,7 @@ const VERSION = JSON.parse(readFileSync(join(HARNESS, 'package.json'), 'utf8')).
 let s;
 let API;
 let dir;
+let state; // local state folder of the stack's instance
 let secrets;
 const qa = (...args) => s.qa(...args);
 const as = (role) => s.as(role);
@@ -29,7 +30,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 before(async () => {
   s = await startStack({ port: a.port, wrangler: a.wrangler });
-  ({ api: API, dir, secrets } = s);
+  ({ api: API, dir, state, secrets } = s);
 });
 
 after(async () => {
@@ -55,6 +56,19 @@ test('API access is checked by role', async () => {
   const asTesterPost = await fetch(`${API}/api/tickets`, { method: 'POST', headers: { ...as('tester'), 'content-type': 'application/json' }, body: '{"title":"x","reporter":"x"}' });
   assert.equal(asTesterPost.status, 403);
   assert.equal((await get('/api/questions', 'tester')).status, 403);
+});
+
+test('a hub on another origin (GitHub Pages) passes the CORS preflight, DELETE included; other origins do not', async () => {
+  const preflight = (origin) => fetch(`${API}/api/invites/x`, {
+    method: 'OPTIONS',
+    headers: { origin, 'access-control-request-method': 'DELETE', 'access-control-request-headers': 'x-admin-code' },
+  });
+  const ok = await preflight('http://hub.example.test');
+  assert.equal(ok.status, 204);
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'http://hub.example.test');
+  assert.match(ok.headers.get('access-control-allow-methods'), /\bDELETE\b/);
+  assert.match(ok.headers.get('access-control-allow-headers'), /x-admin-code/);
+  assert.equal((await preflight('http://other.example.test')).headers.get('access-control-allow-origin'), null);
 });
 
 test('image upload: type and size limits, served with its type', async () => {
@@ -106,7 +120,7 @@ test('a bug report with an image becomes a ticket with the image and the real re
   const reply = await park.next('BUG 14시 예약이 05시로 보여요', [key]);
   assert.match(reply, /Created QA-1/);
   assert.match(reply, /IMAGES 1/, 'serve should download the image and hand the file to the sub-session');
-  assert.ok(existsSync(join(dir, 'state', 'shots', `${key}.png`)), 'image saved with its real extension');
+  assert.ok(existsSync(join(state, 'shots', `${key}.png`)), 'image saved with its real extension');
   const t = (await get('/api/tickets/QA-1')).body;
   assert.equal(t.reporter, '박테스터');
   assert.equal(t.severity, 'severity:high');
@@ -260,7 +274,7 @@ test('a tester over the daily budget is told so and the supervisor is alerted on
 });
 
 test('every sub-session turn is logged with its time and tools', () => {
-  const turns = readFileSync(join(dir, 'state', 'turns.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const turns = readFileSync(join(state, 'turns.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.ok(turns.length >= 8, `${turns.length} turns`);
   assert.ok(turns.every((x) => x.clientId && Number.isFinite(x.ms) && Array.isArray(x.tools)));
   assert.ok(turns.some((x) => x.clientId === 'sim-park-0001' && x.tools.includes('create_ticket')));
@@ -274,10 +288,27 @@ test('chat history, status report and doctor', async () => {
   assert.match(status, /fix-ready 1/);
   assert.match(status, /verified 1/);
   assert.match(status, /Knowledge gaps: 1 /);
+  assert.match(status, /^serve: running \(pid \d+\)/m);
+  assert.ok(status.includes(`state: ${state}`), 'the CLI tells where the local state is');
+  assert.ok(!state.startsWith(s.root), 'local state is outside the project the sub-sessions read');
   const doctor = await qa('doctor');
   assert.match(doctor, /All good/);
   assert.match(doctor, new RegExp(`\\(v${VERSION.replace(/\./g, '\\.')}\\)`));
   park.close();
+});
+
+test('a stuck sub-session can be reset: the next message starts a new one', async () => {
+  const sessions = () => JSON.parse(readFileSync(join(state, 'sessions.json'), 'utf8'));
+  const before = sessions()['sim-park-0001'];
+  assert.ok(before?.sessionId);
+  assert.match(await qa('session', 'reset', '박테스터'), /reset: 박테스터 \(sim-park-0001\)/);
+  assert.equal(sessions()['sim-park-0001'], undefined);
+  const again = tester('박테스터', 'sim-park-0001');
+  await again.ready;
+  assert.equal(await again.next('FAQ 예약해 둔 게 다 없어졌어요'), 'FAQ faq');
+  assert.notEqual(sessions()['sim-park-0001'].sessionId, before.sessionId);
+  again.close();
+  await assert.rejects(qa('session', 'reset', 'nobody'), /no sub-session for "nobody"/);
 });
 
 // ---------------- fix → re-verify without a manual step ----------------

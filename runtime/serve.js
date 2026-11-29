@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { HARNESS, log, duration } from './lib/util.js';
 import { hubApi } from './lib/api.js';
 import { loadContent, renderSubsessionPrompt } from './lib/content.js';
@@ -20,7 +20,7 @@ import { readTurns, summarize, byDay, overBudget, liveConfig } from './lib/metri
 import { fmtDate } from './lib/time.js';
 import { CONFIG_FILE } from './lib/instance.js';
 import { createFixWatch } from './lib/fixwatch.js';
-import { redactor, ticketKeyError, canVerify } from './lib/guard.js';
+import { redactor, ticketKeyError, canVerify, denyRules } from './lib/guard.js';
 
 export const SUB_TOOLS = ['search_knowledge', 'search_tickets', 'get_ticket', 'create_ticket', 'comment_ticket', 'ask_supervisor',
   'report_verification', 'note_knowledge_gap'];
@@ -65,10 +65,10 @@ export async function serve(inst) {
   }
 
   // Files a sub-session must never read, enforced by the runner where it can (Claude: Read deny rules).
-  // Paths are relative to the project root (the sub-session's working directory).
-  const instName = basename(inst.dir);
-  const DENY = [`./${instName}/state/**/secrets.json`, `./${instName}/state/secrets.json`, `./${instName}/state/control.json`,
-    './**/.env', './**/.env.*', './**/.dev.vars'];
+  // The state folder is outside the project by default, which Claude's project-scoped allow rules already keep out;
+  // the deny rules also cover a state folder inside the project (config.stateDir) and an old .qa-hub/state/.
+  const DENY = [...new Set([...denyRules(inst.root, inst.stateDir), ...denyRules(inst.root, join(inst.dir, 'state'))])]
+    .concat(['./**/.env', './**/.env.*', './**/.dev.vars']);
   // Whatever a sub-session writes (replies, tickets, comments, questions) is scrubbed of the instance's secret values,
   // so a tester who talks the model into reading them still never receives them. Read from disk: `infra secrets
   // --rotate` may change them while serve runs.
@@ -145,7 +145,7 @@ export async function serve(inst) {
     sock.addEventListener('close', (ev) => {
       if (sock !== ws) return; // an old socket we already gave up on
       if (ev.code === 4003) {
-        log('relay rejected DAEMON_TOKEN — check .qa-hub/state/secrets.json and the Worker secret');
+        log(`relay rejected DAEMON_TOKEN — check ${inst.state('secrets.json')} and the Worker secret`);
         process.exit(1);
       }
       if (ev.code === 4000) {
@@ -535,6 +535,13 @@ export async function serve(inst) {
     },
     'GET /overview': () => api.get('/api/admin/overview'),
     'GET /info': () => ({ runner: runner.id, tracker: tracker.id, relay: ws?.readyState === 1, pending: pending.size, seq, boot }),
+    // the next message from these testers starts a new sub-session (their chat history on the hub stays)
+    'POST /sessions/reset': async (b) => {
+      const hit = Object.keys(sessions).filter((id) => id === b.tester || sessions[id].name === b.tester);
+      hit.forEach((id) => delete sessions[id]);
+      if (hit.length) await saveSessions();
+      return { reset: hit.map((id) => ({ clientId: id, name: names.get(id) })) };
+    },
     'GET /fixes': () => fixes.pending(),
     'POST /fixes/release': async (b) => ({ released: await fixes.release(b.note) }),
     'GET /metrics': () => ({ today: today(), days: byDay(readTurns(turnsFile), 14), running, queued: waiters.length, maxConcurrent: max, budget: budget() }),

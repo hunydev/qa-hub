@@ -1,5 +1,5 @@
 // Tester page: a work panel that sits next to the app under test — the current case, then the chat.
-import { $, $$, store, esc, md, api, connectRelay, t, setLang, applyI18n, applyTheme, messageEl, API } from './common.js';
+import { $, $$, store, esc, md, api, connectRelay, t, setLang, applyI18n, applyTheme, messageEl, notify, keyboardClicks, tabKeys } from './common.js';
 
 const state = {
   name: store.get('qa:name'),
@@ -20,6 +20,7 @@ if (!state.clientId) {
 const call = (path, opts = {}) => api(path, { code: state.code, ...opts });
 const DONE = ['pass', 'fail', 'blocked'];
 applyI18n();
+keyboardClicks();
 
 // ---------------- gate ----------------
 $('#gate-form').addEventListener('submit', async (e) => {
@@ -31,6 +32,10 @@ $('#gate-form').addEventListener('submit', async (e) => {
     await call('/api/status');
     const me = await call('/api/me').catch(() => ({}));
     if (me.invite) state.name = me.name; // a personal code comes with the tester's name
+    else if (!state.name) {
+      $('#gate-error').textContent = t('nameNeeded');
+      return $('#gate-name').focus();
+    }
     store.set('qa:name', state.name);
     store.set('qa:code', state.code);
     start();
@@ -46,7 +51,11 @@ $('#leave').addEventListener('click', () => {
 
 // ---------------- tabs ----------------
 function showTab(name) {
-  $$('.tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+  $$('.tabs [data-tab]').forEach((b) => {
+    b.classList.toggle('on', b.dataset.tab === name);
+    b.setAttribute('aria-selected', String(b.dataset.tab === name));
+    b.tabIndex = b.dataset.tab === name ? 0 : -1;
+  });
   $$('.work [data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== name));
   $('.work').scrollTop = 0;
 }
@@ -54,6 +63,7 @@ $('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
   if (b) showTab(b.dataset.tab);
 });
+tabKeys($('.tabs'), (b) => showTab(b.dataset.tab));
 const guideKey = () => `qa:guide-seen:${state.hub?.service?.name ?? ''}:${state.hub?.service?.version ?? ''}`;
 $('#guide-done').addEventListener('click', () => {
   store.set(guideKey(), '1');
@@ -127,7 +137,7 @@ function renderCases() {
   renderMeter();
   const list = cases();
   $('#rail').innerHTML = list
-    .map((c) => `<li class="row click ${c.id === state.current ? 'sel' : ''} ${isDone(c.id) ? 'done' : ''}" data-case="${esc(c.id)}">
+    .map((c) => `<li class="row click ${c.id === state.current ? 'sel' : ''} ${isDone(c.id) ? 'done' : ''}" data-case="${esc(c.id)}" role="button" tabindex="0" aria-current="${c.id === state.current ? 'step' : 'false'}">
       <span class="dot ${statusOf(c.id)}"></span><span class="key">${esc(c.id)}</span><span class="grow">${esc(c.title)}</span></li>`)
     .join('');
   $('#case-picker').innerHTML = list
@@ -145,7 +155,7 @@ function renderCases() {
     <div class="case-head"><span class="key">${esc(c.id)}</span><h2>${esc(c.title)}</h2>${st !== 'todo' ? `<span class="st-text ${st}">${t(st)}</span>` : ''}</div>
     <p class="case-sub">${[c.feature, state.hub.areas?.find((x) => x.label === c.area)?.name].filter(Boolean).map(esc).join(' · ')}</p>
     <div class="block-label">${t('steps')}</div>
-    <ol class="steps">${c.steps.map((s, n) => `<li data-step="${n}" class="${checked.has(n) ? 'done' : ''}"><span class="box">${checked.has(n) ? '✓' : ''}</span><span class="txt">${esc(s)}</span></li>`).join('')}</ol>
+    <ol class="steps">${c.steps.map((s, n) => `<li data-step="${n}" class="${checked.has(n) ? 'done' : ''}" role="checkbox" tabindex="0" aria-checked="${checked.has(n)}"><span class="box">${checked.has(n) ? '✓' : ''}</span><span class="txt">${esc(s)}</span></li>`).join('')}</ol>
     <div class="block-label">${t('expected')}</div>
     <ul class="expect">${c.expected.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
     <div class="verdict">
@@ -196,7 +206,7 @@ $('#case').addEventListener('click', async (e) => {
       if (next) setCurrent(next);
     }
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
   }
 });
 
@@ -332,13 +342,13 @@ $('#chat-form').addEventListener('submit', async (e) => {
       const r = await call('/api/shots', { method: 'POST', headers: { 'content-type': a.blob.type }, body: a.blob });
       shots.push(r.key);
     }
-    if (!state.relay.send({ type: 'chat', text, shots })) return alert(t('notConnected'));
+    if (!state.relay.send({ type: 'chat', text, shots })) return notify(t('notConnected'));
     addMessage('tester', text, shots);
     $('#chat-input').value = '';
     clearAttachments();
     setAgentStatus('thinking');
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
   } finally {
     $('#send-btn').disabled = false;
   }
@@ -374,10 +384,10 @@ async function normalizeImage(file) {
 }
 async function addFiles(files) {
   for (const f of files) {
-    if (!f.type.startsWith('image/')) { alert(t('badImage')); continue; }
-    if (state.attachments.length >= 5) { alert(t('maxShots')); break; }
+    if (!f.type.startsWith('image/')) { notify(t('badImage')); continue; }
+    if (state.attachments.length >= 5) { notify(t('maxShots')); break; }
     const blob = await normalizeImage(f);
-    if (!blob) { alert(t('badImage')); continue; }
+    if (!blob) { notify(t('badImage')); continue; }
     state.attachments.push({ blob, url: URL.createObjectURL(blob) });
   }
   renderAttachments();
