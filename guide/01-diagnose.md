@@ -63,6 +63,7 @@ Config reference:
 | `areas[]` | `{label, name, features}` — ticket areas (5–8, include an "Other") |
 | `tracker` | `{type: "github", repo}` or `{type: "builtin"}` |
 | `hub.apiBase` | Worker URL (phase 2) |
+| `hub.theme.accent` | optional accent color for the hub (any CSS color, e.g. your brand color). Nothing else to design |
 | `supervisor.wake` | `background` · `wait-loop` · `manual` (see 05) |
 | `supervisor.batch` | `immediate` or a window like `"15m"` |
 | `supervisor.expireAfter` | unanswered questions become `undecided` after this (`"4h"`) |

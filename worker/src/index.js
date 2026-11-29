@@ -58,7 +58,7 @@ async function route(req, env, url) {
   const notify = (to, msg) => relay.fetch('https://relay/send', { method: 'POST', body: JSON.stringify({ to, msg }) });
 
   if (p === '/ws') return relay.fetch(req);
-  if (p === '/api/health') return json({ ok: true, version: '0.1.4' });
+  if (p === '/api/health') return json({ ok: true, version: '0.1.5' });
 
   const shot = p.match(/^\/shots\/([\w-]{10,80})$/);
   if (shot && req.method === 'GET') {
@@ -206,6 +206,8 @@ async function route(req, env, url) {
       .run();
     if (!r.meta.changes) return json({ error: 'not found' }, 404);
     await notify('all', { type: 'changed', what: 'tickets' });
+    // changed from the developer page: the local runtime runs the rest (re-verify request, GitHub labels)
+    if (isAdmin && b.state) await notify('daemon', { type: 'ticket_state', key: tk[1], state: b.state, note: b.note ?? null });
     return json({ ok: true });
   }
   if (tk && tk[2] && req.method === 'POST') {

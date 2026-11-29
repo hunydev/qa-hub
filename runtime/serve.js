@@ -81,6 +81,7 @@ export async function serve(inst) {
       if (m.type === 'welcome') log(`relay connected. testers online: ${m.testers.map((t) => t.name).join(', ') || 'none'}`);
       else if (m.type === 'chat') onChat(m);
       else if (m.type === 'question_answered') onWebAnswer(m.id).catch((e) => log('web answer failed', e.message));
+      else if (m.type === 'ticket_state') setTicketState({ key: m.key, state: m.state, note: m.note }).catch((e) => log('web ticket state failed', e.message));
     });
     ws.addEventListener('close', (ev) => {
       if (ev.code === 4003) {

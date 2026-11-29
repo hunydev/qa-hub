@@ -297,11 +297,25 @@ test('fix-ready asks the reporter to re-check; their answer verifies the ticket'
   assert.ok(t.comments.some((c) => c.author === '박테스터'));
 });
 
+test('marking a ticket fixed on the developer page asks the reporter to re-check (via serve)', async () => {
+  const patch = (headers) => fetch(`${API}/api/tickets/QA-2`, { method: 'PATCH', headers: { ...headers, 'content-type': 'application/json' }, body: '{"state":"fix-ready"}' });
+  assert.equal((await patch(as('tester'))).status, 403, 'testers cannot change tickets');
+  const choi = tester('최테스터', 'sim-choi-0001');
+  await choi.ready;
+  const asked = choi.next(undefined, [], 60000);
+  assert.equal((await patch({ 'x-admin-code': secrets.adminCode })).status, 200);
+  assert.equal(await asked, 'RECHECK QA-2');
+  assert.equal((await get('/api/tickets/QA-2')).body.state, 'fix-ready');
+  choi.close();
+});
+
 test('chat history, status report and doctor', async () => {
   const history = (await get('/api/messages?clientId=sim-park-0001', 'tester')).body;
   assert.ok(history.some((m) => m.role === 'tester') && history.some((m) => m.role === 'agent'));
   const status = await qa('status');
-  assert.match(status, /Tickets: 2 \(open 1 · verified 1\)/);
+  assert.match(status, /Tickets: 2 \(/);
+  assert.match(status, /fix-ready 1/);
+  assert.match(status, /verified 1/);
   assert.match(status, /Knowledge gaps: 1 /);
   const doctor = await qa('doctor');
   assert.match(doctor, /All good/);

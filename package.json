@@ -1,6 +1,6 @@
 {
   "name": "qa-hub",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "description": "Let your coding agent run human QA: a hub for testers, sub-agents that turn chat into tickets, and your agent as the supervisor.",
