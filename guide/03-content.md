@@ -56,13 +56,16 @@ a local search (BM25, no embeddings or API keys) over the spec, cases, guide, `c
 | `known-issues.md` | intended-but-surprising behavior with the reason; known bugs with their ticket | no duplicate tickets, no needless questions to you |
 | `codemap.md` | per area: screen → files and functions, API routes, validation, **UI text** | sub-sessions open the right file first |
 | `decisions.md` | written by `qa-hub serve` — every answer you give to a question | the same question is not asked twice |
+| `aliases.yml` | optional: groups of words that mean the same (`- [weekend, saturday, sunday]`) — the tester's words next to the spec's | a question in other words still finds the answer |
 
 - One `##` heading per question / behavior / area — each heading becomes one search chunk. Use the words testers use
   (screen names, button text), not only code names.
 - Write `faq.md` and `known-issues.md` in `config.language`. `codemap.md` may mix code names and UI text.
 - Any extra `.md` in the folder is indexed too (source = file name). Do not put secrets or personal data here.
 - Check what a sub-session would find: `qa-hub knowledge search "words a tester would use"`; `qa-hub knowledge stats`.
-  If the right chunk is not in the top 3, add the tester's words to its heading or text.
+  If the right chunk is not in the top 3, add the tester's words to its heading or text, or a group to `aliases.yml`.
+- During QA the knowledge base grows from two sides: `decisions.md` (your answers) and `qa-hub knowledge gaps`
+  (tester questions sub-sessions had to answer from the code, with their answers) — see [06-observe.md](06-observe.md).
 
 ## 3.6 Review and publish
 

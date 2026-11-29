@@ -3,6 +3,7 @@
 // Speaks the stream-json output the claude runner parses and drives the qa MCP tools by keywords in the message:
 //
 //   FAQ <words>        search_knowledge → "FAQ <source of the top hit>"
+//   QUESTION <words>   search_knowledge + note_knowledge_gap → "ANSWERED gap noted"
 //   BUG <words>        search_tickets + create_ticket (with the attached image URLs) → tool text + "IMAGES <n>"
 //   BADARGS            create_ticket without severity → tool error text
 //   ASK <question>     ask_supervisor → tool text
@@ -70,6 +71,11 @@ if (message.startsWith('[Supervisor answer')) {
 } else if (said.startsWith('FAQ')) {
   const r = await tool('search_knowledge', { query: said.slice(3) });
   reply = `FAQ ${r.text.match(/^### \[([\w-]+)\]/)?.[1] ?? 'none'}`;
+} else if (said.startsWith('QUESTION')) {
+  const question = said.slice(8).trim();
+  await tool('search_knowledge', { query: question });
+  const r = await tool('note_knowledge_gap', { question, answer: '네, 회의실마다 따로 예약하면 돼요.', found_in: 'spec F3' });
+  reply = `ANSWERED ${r.error ? 'gap not noted' : 'gap noted'}`;
 } else if (said.startsWith('BUG')) {
   await tool('search_tickets', { query: said.slice(3).trim() });
   const t = await tool('create_ticket', {

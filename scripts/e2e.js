@@ -209,6 +209,16 @@ test('a FAQ question is answered from the knowledge base', async () => {
   kim.close();
 });
 
+test('a question the knowledge base cannot answer is noted as an FAQ candidate', async () => {
+  const kim = tester('김테스터', 'sim-kim-0001');
+  await kim.ready;
+  assert.equal(await kim.next('QUESTION 김테스터인데 회의실 두 개를 동시에 예약할 수 있나요?'), 'ANSWERED gap noted');
+  const gaps = await qa('knowledge', 'gaps');
+  assert.match(gaps, /1× {2}\(tester\)인데 회의실 두 개를 동시에 예약할 수 있나요\?/);
+  assert.match(gaps, /answer: 네, 회의실마다 따로 예약하면 돼요\./);
+  kim.close();
+});
+
 test('a bug report with an image becomes a ticket with the image and the real reporter', async () => {
   park = tester('박테스터', 'sim-park-0001');
   await park.ready;
@@ -255,12 +265,25 @@ test('a question goes to the supervisor; the answer resumes the sub-session and 
   choi.close();
 });
 
-test('the same question from another tester is answered from past decisions', async () => {
+test('the same question in other words (alias: 일요일 = 주말) is answered from past decisions', async () => {
   const jung = tester('정테스터', 'sim-jung-0001');
   await jung.ready;
-  assert.match(await jung.next('ASK 주말 예약이 되는데 의도된 건가요?'), /^Not sent\. The supervisor already decided/);
+  assert.match(await jung.next('ASK 일요일에도 예약이 되는데 의도된 건가요?'), /^Not sent\. The supervisor already decided/);
   assert.equal((await get('/api/questions?status=open')).body.length, 0);
   jung.close();
+});
+
+test('a settled decision is promoted into the spec and published to the hub', async () => {
+  const id = (await qa('knowledge', 'decisions')).match(/^(q-\w+) {2}\S+ {2}undecided/m)?.[1];
+  assert.ok(id, 'decision listed');
+  const out = await qa('knowledge', 'promote', id, '--to', 'spec', '--text', '주말·공휴일 예약 허용 여부는 v0.4에서 정한다');
+  assert.match(out, /→ \.qa-hub\/spec\.md/);
+  assert.match(out, /qa-hub publish/);
+  assert.ok(!readFileSync(join(dir, 'knowledge', 'decisions.md'), 'utf8').includes(id));
+  assert.match(readFileSync(join(dir, 'decisions-archive.md'), 'utf8'), new RegExp(`${id}[\\s\\S]*promoted: spec`));
+  await qa('publish');
+  const hub = (await get('/api/hub', 'tester')).body;
+  assert.match(hub.spec, /## QA 중 정한 규칙\n\n- 주말·공휴일 예약 허용 여부는 v0\.4에서 정한다/);
 });
 
 test('fix-ready asks the reporter to re-check; their answer verifies the ticket', async () => {
@@ -276,7 +299,9 @@ test('fix-ready asks the reporter to re-check; their answer verifies the ticket'
 test('chat history, status report and doctor', async () => {
   const history = (await get('/api/messages?clientId=sim-park-0001', 'tester')).body;
   assert.ok(history.some((m) => m.role === 'tester') && history.some((m) => m.role === 'agent'));
-  assert.match(await qa('status'), /Tickets: 2 \(open 1 · verified 1\)/);
+  const status = await qa('status');
+  assert.match(status, /Tickets: 2 \(open 1 · verified 1\)/);
+  assert.match(status, /Knowledge gaps: 1 /);
   const doctor = await qa('doctor');
   assert.match(doctor, /All good/);
   assert.match(doctor, new RegExp(`\\(v${VERSION.replace(/\./g, '\\.')}\\)`));

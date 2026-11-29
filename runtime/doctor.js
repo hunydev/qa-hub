@@ -41,7 +41,7 @@ export async function doctor(args) {
   const kw = knowledgeWarnings(inst);
   kw.forEach((w) => warn(`knowledge: ${w}`));
   const ks = await createKnowledge(inst).stats();
-  if (!kw.length) ok(`knowledge: ${ks.chunks} chunks from ${ks.files} files (${Object.entries(ks.bySource).map(([k, n]) => `${k} ${n}`).join(', ')})`);
+  if (!kw.length) ok(`knowledge: ${ks.chunks} chunks from ${ks.files} files (${Object.entries(ks.bySource).map(([k, n]) => `${k} ${n}`).join(', ')})${ks.aliasGroups ? ` · ${ks.aliasGroups} alias groups` : ''}`);
   if (existsSync(join(inst.root, '.gitignore')) || existsSync(join(inst.dir, '.gitignore'))) ok('.gitignore present');
   if (!existsSync(join(inst.dir, '.gitignore'))) warn('.qa-hub/.gitignore missing — make sure state/ is not committed');
 

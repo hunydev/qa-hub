@@ -18,5 +18,9 @@ the Cloudflare account may hold unrelated resources.
 | Local state | `.qa-hub/state/` |
 
 Keep `.qa-hub/` (config, spec, cases, guide, knowledge) in the project for the next round — update the version, content, `publish`.
-Before the next round, move settled rules from `knowledge/decisions.md` into `spec.md`, fixed items out of
-`known-issues.md`, and start a fresh `decisions.md`. Review `decisions.md` before committing it: its context lines quote reports.
+Before the next round:
+- `qa-hub knowledge decisions`, then `qa-hub knowledge promote <id> --to spec|faq|known-issues --text "…"` for each one
+  that still holds (ask the developer about `undecided` ones). Promoted entries move to `.qa-hub/decisions-archive.md`.
+- `qa-hub knowledge gaps`: add the remaining FAQ candidates, then `--clear`.
+- Take fixed items out of `known-issues.md`.
+- Review `decisions.md` and `decisions-archive.md` before committing them: their context lines quote reports.

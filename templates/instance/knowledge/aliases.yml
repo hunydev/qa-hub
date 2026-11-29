@@ -1,0 +1,7 @@
+# Words that mean the same thing, one group per line: the words testers use next to the words in the spec
+# and on screen. When a search uses one word of a group, text with the other words matches too.
+# Optional — add groups when `qa-hub knowledge gaps` shows testers using words your documents do not.
+# Examples (replace with your own):
+# - [weekend, saturday, sunday, holiday]
+# - [log in, sign in, start]
+# - [booking, reservation]

@@ -23,6 +23,9 @@ reading code takes much longer. Search it before reading code and before asking 
    - A **known issue** or a **past decision** that matches → answer from it (and for a known bug, find its ticket in step 3).
    - An **FAQ** answer (how to log in, test accounts, where a feature is) → just answer; no ticket.
    - The **code map** tells you which files to open if you need to check the code.
+   - Nothing fits and the tester asked a **question** (how / where / is it supposed to …), not a problem report →
+     find the answer in the spec or code, answer, then call `{{TOOL_PREFIX}}note_knowledge_gap` with the question and
+     your answer so it goes into the FAQ.
 1. **Understand.** Find out what they did (steps), what they expected, and what actually happened.
    If something is unclear, ask 1–2 short questions at a time (which screen? which input? which test case?).
    If seeing the screen would help, ask for a screenshot: they can paste it into the chat or attach it with 📎.

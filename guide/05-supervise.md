@@ -28,7 +28,9 @@ qa-hub answer <id> --decision bug|intended|undecided --note "why, for the sub-se
 - Every answer is appended to `.qa-hub/knowledge/decisions.md`. Before a sub-session's next question reaches you,
   `ask_supervisor` checks it against past decisions and hands the matching ones back instead — so write the note
   as a rule ("weekend bookings: allowed for now, decision pending"), not only as a reply to one tester.
-- When a decision settles a spec gap, update `spec.md` and `qa-hub publish` as well.
+- When a decision settles a spec gap, move it into the spec and publish:
+  `qa-hub knowledge promote <id> --to spec --text "the rule as it should read"` then `qa-hub publish`
+  (`--to faq` / `--to known-issues` for answers that are not rules). `qa-hub knowledge decisions` lists the ids.
 - The developer can also answer from the developer view (`admin.html`). Unanswered questions expire after `supervisor.expireAfter`
   and become `needs-spec` tickets.
 

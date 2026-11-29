@@ -4,12 +4,18 @@
 //   chunks   markdown split by heading (≤ ~1200 chars), one chunk per test case
 //   tokens   ASCII words (+ camelCase / snake_case parts) and CJK character bigrams — works for Korean without a morphology library
 //
+//   aliases  knowledge/aliases.yml — groups of words that mean the same thing (주말 = 토요일 = 일요일);
+//            a query word from a group also matches the others
+//
 // No embeddings, no API keys, no network: the index is rebuilt in memory whenever a source file changes.
 // decisions.md is appended by `qa-hub serve` each time the supervisor answers a question, so the next
 // similar report is answered from the knowledge base instead of asking again.
+// Tester questions a sub-session had to answer from the code are logged (state/knowledge-gaps.jsonl) → `qa-hub knowledge gaps`.
+// `qa-hub knowledge promote` moves a settled decision into the spec / FAQ / known issues.
 import { existsSync, statSync, readdirSync, readFileSync } from 'node:fs';
 import { appendFile, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve } from 'node:path';
+import YAML from 'yaml';
 import { loadContent } from './content.js';
 
 const STOP = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were', 'not', 'but', 'you', 'can',
@@ -18,6 +24,8 @@ const K1 = 1.2;
 const B = 0.75;
 const MAX_CHUNK = 1200;
 const MAX_FILE = 512 * 1024;
+const ALT_WEIGHT = 0.8; // a match through an alias counts a little less than the tester's own word
+export const GOOD_COVERAGE = 0.5; // a past decision at least this similar is handed back instead of asking again
 
 export function tokenize(text) {
   const out = [];
@@ -73,6 +81,59 @@ function knowledgeDir(inst) {
   return inst.path(inst.config.content?.knowledge ?? 'knowledge');
 }
 
+/** knowledge/aliases.yml: a list of groups (`- [주말, 토요일, 일요일]`) or a map (`주말: [토요일, 일요일]`). */
+export function parseAliases(text) {
+  const doc = YAML.parse(text) ?? [];
+  const raw = Array.isArray(doc) ? doc : Object.entries(doc).map(([k, v]) => [k, ...[].concat(v ?? [])]);
+  const groups = [];
+  for (const g of raw) {
+    if (!Array.isArray(g)) throw new Error(`each group must be a list of words, got ${JSON.stringify(g)}`);
+    const words = [...new Set(g.map((w) => String(w ?? '').trim()).filter(Boolean))];
+    if (words.length >= 2) groups.push(words);
+  }
+  return groups;
+}
+
+/** For each alias group the query uses: the query tokens it covers and the other phrasings to try. */
+function expansions(qset, groups) {
+  const out = [];
+  for (const g of groups) {
+    const phrases = g.map((w) => [...new Set(tokenize(w))]).filter((t) => t.length);
+    const used = phrases.filter((t) => t.every((x) => qset.has(x)));
+    const alts = phrases.filter((t) => !used.includes(t));
+    if (used.length && alts.length) out.push({ from: [...new Set(used.flat())], alts });
+  }
+  return out;
+}
+
+/** Insert a line at the end of the section under `heading` (created at the end of the file if missing). */
+function insertUnder(md, heading, line) {
+  const lines = md.replace(/\s+$/, '').split(/\r?\n/);
+  const at = lines.findIndex((l) => l.trim() === heading);
+  if (at < 0) return `${lines.join('\n')}\n\n${heading}\n\n${line}\n`;
+  let end = lines.findIndex((l, i) => i > at && /^#{1,2}\s/.test(l));
+  if (end < 0) end = lines.length;
+  while (end - 1 > at && !lines[end - 1].trim()) end--;
+  lines.splice(end, 0, line);
+  return `${lines.join('\n')}\n`;
+}
+
+/** Split decisions.md into its header and one entry per `## question`. */
+export function parseDecisions(md) {
+  const parts = md.split(/\r?\n(?=## )/);
+  const head = parts[0].startsWith('## ') ? '' : parts.shift();
+  const entries = parts.map((raw) => {
+    const m = raw.match(/^- decision: \*\*(\w+)\*\* \(([^,]+), (\d{4}-\d{2}-\d{2}), ([\w-]+)\)/m);
+    return {
+      id: m?.[4] ?? null, question: raw.match(/^## (.*)/)?.[1]?.trim() ?? '', decision: m?.[1] ?? null,
+      decidedBy: m?.[2] ?? null, date: m?.[3] ?? null,
+      note: raw.match(/^- note: (.*)$/m)?.[1] ?? '', context: raw.match(/^- context: (.*)$/m)?.[1] ?? '',
+      raw: raw.replace(/\s+$/, ''),
+    };
+  });
+  return { head: head.replace(/\s+$/, ''), entries };
+}
+
 /** Files the index is built from (absolute path + source name). */
 function sourceFiles(inst) {
   const c = inst.config.content ?? {};
@@ -108,6 +169,13 @@ export function knowledgeWarnings(inst) {
       w.push(`knowledge/${f} still has template placeholders`);
     }
   }
+  if (have.includes('aliases.yml')) {
+    try {
+      parseAliases(readFileSync(join(kd, 'aliases.yml'), 'utf8'));
+    } catch (e) {
+      w.push(`knowledge/aliases.yml is ignored: ${e.message}`);
+    }
+  }
   return w;
 }
 
@@ -115,9 +183,21 @@ export function createKnowledge(inst) {
   let sig = '';
   let index = null;
 
+  function loadAliases() {
+    const f = join(knowledgeDir(inst), 'aliases.yml');
+    if (!existsSync(f)) return [];
+    try {
+      return parseAliases(readFileSync(f, 'utf8'));
+    } catch {
+      return []; // lint / doctor report the error
+    }
+  }
+
   async function build() {
     const files = sourceFiles(inst);
-    const s = files.map((f) => `${f.file}:${statSync(f.file).mtimeMs}:${statSync(f.file).size}`).join('|') + JSON.stringify(inst.config.areas ?? []);
+    const af = join(knowledgeDir(inst), 'aliases.yml');
+    const s = files.map((f) => `${f.file}:${statSync(f.file).mtimeMs}:${statSync(f.file).size}`).join('|') +
+      (existsSync(af) ? `|${statSync(af).mtimeMs}:${statSync(af).size}` : '') + JSON.stringify(inst.config.areas ?? []);
     if (index && s === sig) return index;
     const chunks = [];
     const content = await loadContent(inst);
@@ -148,35 +228,47 @@ export function createKnowledge(inst) {
       for (const t of toks) ch.tf.set(t, (ch.tf.get(t) ?? 0) + 1);
       for (const t of ch.tf.keys()) df.set(t, (df.get(t) ?? 0) + 1);
     }
-    index = { chunks, df, avg: total / Math.max(1, chunks.length), files: files.length };
+    index = { chunks, df, avg: total / Math.max(1, chunks.length), files: files.length, aliases: loadAliases() };
     sig = s;
     return index;
   }
 
   /**
-   * @returns {Promise<Array<{source,file,title,text,score,coverage}>>} coverage = IDF-weighted share of the query terms found in the chunk
+   * @returns {Promise<Array<{source,file,title,text,score,coverage}>>} coverage = IDF-weighted share of the query terms
+   *   found in the chunk (directly or through an alias)
    */
   async function search(query, { k = 5, sources } = {}) {
-    const { chunks, df, avg } = await build();
+    const { chunks, df, avg, aliases } = await build();
     const q = [...new Set(tokenize(query))];
     if (!q.length) return [];
     const N = chunks.length;
     const want = sources?.length ? new Set(sources) : null;
     const idfOf = (t) => Math.log(1 + (N - (df.get(t) ?? 0) + 0.5) / ((df.get(t) ?? 0) + 0.5));
     const qWeight = q.reduce((sum, t) => sum + idfOf(t), 0);
+    const exps = expansions(new Set(q), aliases);
     const scored = [];
     for (const ch of chunks) {
       if (want && !want.has(ch.source)) continue;
+      const bm = (t) => {
+        const f = ch.tf.get(t) ?? 0;
+        return f ? (idfOf(t) * f * (K1 + 1)) / (f + K1 * (1 - B + (B * ch.len) / avg)) : 0;
+      };
       let score = 0;
-      let hit = 0;
+      const found = new Set();
       for (const t of q) {
-        const f = ch.tf.get(t);
-        if (!f) continue;
-        const idf = idfOf(t);
-        hit += idf;
-        score += (idf * f * (K1 + 1)) / (f + K1 * (1 - B + (B * ch.len) / avg));
+        if (!ch.tf.has(t)) continue;
+        found.add(t);
+        score += bm(t);
       }
-      if (score > 0) scored.push({ ch, score, coverage: hit / qWeight });
+      for (const e of exps) {
+        let best = 0;
+        for (const alt of e.alts) if (alt.every((t) => ch.tf.has(t))) best = Math.max(best, alt.reduce((sum, t) => sum + bm(t), 0));
+        if (!best) continue;
+        score += ALT_WEIGHT * best;
+        for (const t of e.from) found.add(t);
+      }
+      const hit = [...found].reduce((sum, t) => sum + idfOf(t), 0);
+      if (score > 0) scored.push({ ch, score, coverage: Math.min(1, hit / qWeight) });
     }
     scored.sort((a, b) => b.score - a.score);
     return scored.slice(0, k).map(({ ch, score, coverage }) => ({
@@ -187,20 +279,72 @@ export function createKnowledge(inst) {
   }
 
   async function stats() {
-    const { chunks, files } = await build();
+    const { chunks, files, aliases } = await build();
     const by = {};
     for (const c of chunks) by[c.source] = (by[c.source] ?? 0) + 1;
-    return { files, chunks: chunks.length, bySource: by, dir: relative(inst.root, knowledgeDir(inst)).replace(/\\/g, '/') };
+    return { files, chunks: chunks.length, bySource: by, aliasGroups: aliases.length,
+      dir: relative(inst.root, knowledgeDir(inst)).replace(/\\/g, '/') };
   }
+
+  // ---------------- gaps: tester questions the knowledge base could not answer ----------------
+  // Reported by the sub-session (note_knowledge_gap) after it answered from the code instead. Search scores alone
+  // cannot tell: conversational Korean scores low even when the right FAQ entry is the top hit.
+  const gapsFile = () => inst.state('knowledge-gaps.jsonl');
+
+  /** @param {{question:string, answer?:string, foundIn?:string, tester?:string}} g  Returns false if empty. */
+  async function addGap({ question, answer, foundIn, tester }) {
+    const clean = (s, n) => {
+      let x = String(s ?? '').replace(/\s*\n\s*/g, ' ').trim();
+      if (tester) x = x.split(tester).join('(tester)');
+      return x.slice(0, n);
+    };
+    const q = clean(question, 300);
+    if (!tokenize(q).length) return false;
+    await mkdir(inst.stateDir ?? inst.state(), { recursive: true });
+    await appendFile(gapsFile(), `${JSON.stringify({ at: new Date().toISOString(), question: q, answer: clean(answer, 600), foundIn: clean(foundIn, 200) })}\n`);
+    return true;
+  }
+
+  /** Gaps with similar questions grouped (shared words), most frequent first; the latest answer is kept. */
+  async function gaps() {
+    if (!existsSync(gapsFile())) return [];
+    const groups = [];
+    for (const line of (await readFile(gapsFile(), 'utf8')).split('\n')) {
+      let g;
+      try {
+        g = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      const toks = new Set(tokenize(g.question));
+      const same = groups.find((x) => {
+        const shared = [...toks].filter((t) => x.toks.has(t)).length;
+        return shared / Math.min(toks.size, x.toks.size) >= 0.6;
+      });
+      const cur = same ?? { toks, count: 0 };
+      if (!same) groups.push(cur);
+      cur.count++;
+      Object.assign(cur, { question: g.question, lastAt: g.at, ...(g.answer ? { answer: g.answer } : {}), ...(g.foundIn ? { foundIn: g.foundIn } : {}) });
+    }
+    return groups
+      .map(({ toks, ...g }) => ({ answer: '', foundIn: '', ...g }))
+      .sort((a, b) => b.count - a.count || b.lastAt.localeCompare(a.lastAt));
+  }
+
+  async function clearGaps() {
+    if (existsSync(gapsFile())) await writeFile(gapsFile(), '');
+  }
+
+  // ---------------- decisions ----------------
+  const decisionsFile = () => join(knowledgeDir(inst), 'decisions.md');
 
   /** Append a supervisor decision to knowledge/decisions.md (no tester names — decisions are about behavior). */
   async function appendDecision(q, { decision, note, decidedBy }) {
-    const dir = knowledgeDir(inst);
-    await mkdir(dir, { recursive: true });
-    const file = join(dir, 'decisions.md');
+    await mkdir(knowledgeDir(inst), { recursive: true });
+    const file = decisionsFile();
     if (!existsSync(file)) {
       await writeFile(file, '# Supervisor decisions\n\nAppended by `qa-hub serve` when a question is answered. ' +
-        'Sub-sessions search this before asking again. Move settled rules into the spec between rounds.\n');
+        'Sub-sessions search this before asking again. Move settled rules into the spec with `qa-hub knowledge promote`.\n');
     }
     const one = (s) => {
       let x = String(s ?? '').replace(/\s*\n\s*/g, ' ').trim();
@@ -214,5 +358,49 @@ export function createKnowledge(inst) {
       (q.context ? `- context: ${one(q.context).slice(0, 600)}\n` : ''));
   }
 
-  return { search, stats, appendDecision };
+  async function decisions() {
+    if (!existsSync(decisionsFile())) return [];
+    return parseDecisions(await readFile(decisionsFile(), 'utf8')).entries.map(({ raw, ...e }) => e);
+  }
+
+  /**
+   * Move a decision out of decisions.md into the spec, the FAQ or known issues; the original goes to
+   * .qa-hub/decisions-archive.md (not searched).
+   * @param {string} id question id (q-…)
+   * @param {{to:'spec'|'faq'|'known-issues', text?:string}} opts text = the rule / answer as it should read in the target
+   */
+  async function promote(id, { to, text } = {}) {
+    const TARGETS = ['spec', 'faq', 'known-issues'];
+    if (!TARGETS.includes(to)) throw new Error(`--to must be one of ${TARGETS.join(', ')}`);
+    if (!existsSync(decisionsFile())) throw new Error('knowledge/decisions.md does not exist yet');
+    const { head, entries } = parseDecisions(await readFile(decisionsFile(), 'utf8'));
+    const e = entries.find((x) => x.id === id);
+    if (!e) throw new Error(`no decision ${id} in knowledge/decisions.md (see: qa-hub knowledge decisions)`);
+    const ko = inst.config.language === 'ko';
+    const body = String(text ?? '').trim() || `${e.question} → ${e.decision}${e.note && e.note !== '-' ? ` (${e.note})` : ''}`;
+    let target;
+    let md;
+    if (to === 'spec') {
+      target = inst.path(inst.config.content?.spec ?? 'spec.md');
+      md = insertUnder(existsSync(target) ? await readFile(target, 'utf8') : '', ko ? '## QA 중 정한 규칙' : '## Decided during QA', `- ${body} (${id})`);
+    } else if (to === 'faq') {
+      target = join(knowledgeDir(inst), 'faq.md');
+      md = `${(existsSync(target) ? await readFile(target, 'utf8') : '# FAQ\n').replace(/\s+$/, '')}\n\n## ${e.question}\n\n${body}\n`;
+    } else {
+      target = join(knowledgeDir(inst), 'known-issues.md');
+      md = insertUnder(existsSync(target) ? await readFile(target, 'utf8') : '', ko ? '## QA 중 정한 동작' : '## Decided during QA', `- ${body} (${id})`);
+    }
+    await writeFile(target, md);
+
+    const archive = inst.path('decisions-archive.md');
+    if (!existsSync(archive)) {
+      await writeFile(archive, '# Promoted supervisor decisions\n\nMoved out of knowledge/decisions.md by `qa-hub knowledge promote`. Not searched by sub-sessions.\n');
+    }
+    await appendFile(archive, `\n${e.raw}\n- promoted: ${to} (${new Date().toISOString().slice(0, 10)})\n`);
+    const rest = entries.filter((x) => x !== e).map((x) => x.raw);
+    await writeFile(decisionsFile(), `${[head, ...rest].join('\n\n')}\n`);
+    return { file: relative(inst.root, target).replace(/\\/g, '/'), text: body };
+  }
+
+  return { search, stats, appendDecision, decisions, promote, addGap, gaps, clearGaps };
 }

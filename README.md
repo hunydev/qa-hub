@@ -8,10 +8,11 @@ qa-hub is a harness your agent reads and follows to:
 1. **Set up a hub** for testers — a guide, test cases to tick off, team progress, and a chat (Cloudflare Worker + GitHub Pages or Worker-hosted).
 2. **Write the test content** from the code it knows — the spec (expected behavior), areas, test cases.
 3. **Run a sub-session per tester** — a lightweight agent that reads the code and the spec, asks follow-up questions,
-   searches a local knowledge base (spec, FAQ, known issues, code map, past decisions) first, looks at screenshots
+   searches a local knowledge base (spec, FAQ, known issues, code map, past decisions, synonyms) first, looks at screenshots
    testers paste or attach, merges duplicates, and files tickets (GitHub Issues or the hub's own board).
 4. **Supervise** — questions the spec and past decisions cannot answer come back to your agent while you keep working;
-   it decides or asks you, and the decision is added to the knowledge base.
+   it decides or asks you, and the decision is added to the knowledge base. Questions sub-sessions had to answer
+   from the code are collected as FAQ candidates.
 5. **Close the loop** — mark a fix ready, the reporter re-checks, the ticket is verified or reopened.
 
 ```
