@@ -10,7 +10,7 @@ const shots = [];
 for (const img of [].concat(a.image ?? [])) {
   const res = await fetch(`${a.api}/api/shots`, {
     method: 'POST',
-    headers: { 'x-access-code': a.code, 'content-type': 'image/jpeg' },
+    headers: { 'x-access-code': a.code, 'content-type': /\.png$/i.test(img) ? 'image/png' : /\.webp$/i.test(img) ? 'image/webp' : 'image/jpeg' },
     body: await readFile(img),
   });
   const r = await res.json();

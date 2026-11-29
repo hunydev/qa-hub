@@ -58,7 +58,7 @@ async function route(req, env, url) {
   const notify = (to, msg) => relay.fetch('https://relay/send', { method: 'POST', body: JSON.stringify({ to, msg }) });
 
   if (p === '/ws') return relay.fetch(req);
-  if (p === '/api/health') return json({ ok: true, version: '0.1.0' });
+  if (p === '/api/health') return json({ ok: true, version: '0.1.2' });
 
   const shot = p.match(/^\/shots\/([\w-]{10,80})$/);
   if (shot && req.method === 'GET') {

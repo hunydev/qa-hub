@@ -9,7 +9,8 @@ export const HARNESS = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const log = (...a) => console.error(new Date().toISOString().slice(11, 19), ...a);
 
 /** Run a process without a shell. Resolves stdout, rejects with stderr on non-zero exit. */
-export function run(cmd, args, { input, cwd, env } = {}) {
+/** Run a command and resolve with its stdout (with `{ stderr: true }`: stdout + stderr, for CLIs that print status to stderr). */
+export function run(cmd, args, { input, cwd, env, stderr = false } = {}) {
   const [file, pre] = resolveCommand(cmd);
   return new Promise((resolve, reject) => {
     const child = spawn(file, [...pre, ...args], { cwd, env: env ?? process.env, windowsHide: true });
@@ -19,7 +20,7 @@ export function run(cmd, args, { input, cwd, env } = {}) {
     child.stderr.on('data', (d) => (err += d));
     child.on('error', reject);
     child.on('close', (code) => {
-      if (code === 0) resolve(out);
+      if (code === 0) resolve(stderr ? `${out}\n${err}` : out);
       else reject(new Error(`${cmd} ${args.slice(0, 2).join(' ')} failed (${code}): ${(err || out).trim().slice(0, 800)}`));
     });
     child.stdin.end(input ?? '');

@@ -1,5 +1,5 @@
 // qa-hub doctor — check everything the developer's agent needs before opening QA.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HARNESS, run } from './lib/util.js';
 import { loadInstance } from './lib/instance.js';
@@ -79,7 +79,10 @@ export async function doctor(args) {
   else {
     try {
       const h = await fetch(`${base}/api/health`).then((r) => r.json());
-      ok(`${base} (v${h.version ?? '?'})`);
+      const mine = JSON.parse(readFileSync(join(HARNESS, 'package.json'), 'utf8')).version;
+      h.version === mine
+        ? ok(`${base} (v${h.version})`)
+        : warn(`${base} runs Worker v${h.version ?? '?'}, harness is v${mine} — redeploy: wrangler deploy --config .qa-hub/state/worker/wrangler.jsonc`);
       const r = await fetch(`${base}/api/admin/overview`, { headers: { authorization: `Bearer ${s.daemonToken}` } });
       r.ok ? ok('daemon token accepted') : bad(`daemon token rejected (${r.status})`, 'wrangler secret bulk state/worker/secrets.json');
       const hub = await fetch(`${base}/api/hub`, { headers: { authorization: `Bearer ${s.daemonToken}` } }).then((r) => r.json());

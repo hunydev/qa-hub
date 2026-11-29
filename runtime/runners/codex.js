@@ -19,7 +19,8 @@ export function codexRunner(opts) {
     id: 'codex',
     async check() {
       const version = (await run(command, ['--version'])).trim();
-      const status = (await run(command, ['login', 'status']).catch((e) => e.message)).trim();
+      // codex prints the login status to stderr
+      const status = (await run(command, ['login', 'status'], { stderr: true }).catch((e) => e.message)).trim();
       return { ok: /logged in/i.test(status), version, detail: status };
     },
 
