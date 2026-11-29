@@ -7,6 +7,9 @@ const L = {
     noUsage: 'No usage yet (qa-hub serve publishes it every minute).', turns: (n) => `${n} turns`, failedN: (n) => `${n} failed`,
     reply: (a, b) => `reply ${a}s median · ${b}s p90`, slots: (r, m, q) => `${r}/${m} running${q ? ` · ${q} waiting` : ''}`, ofBudget: (b) => ` of $${b}`,
     costToday: (c) => ` · today $${c}`, tokens: (n) => `${n} tokens`,
+    invites: 'Personal access codes', inviteBtn: 'Create code', invitePh: 'Tester name', revoke: 'Revoke', revoked: 'revoked',
+    lastUsed: (t) => `last used ${t}`, neverUsed: 'not used yet', newCode: (n, c) => `Code for ${n}: ${c} — send it now, it is not shown again`,
+    noInvites: 'None. Everyone uses the shared code.', confirmRevoke: (n) => `Revoke ${n}'s code? Their open chat closes.`,
     runtimeOn: 'local runtime connected', runtimeOff: 'local runtime offline — answers and state changes wait for it',
     nothing: 'Nothing waiting for you.', question: 'question', needsSpec: 'spec decision',
     summary: (d) => `${d.testers} testers (${d.online} online) · cases ${d.done}/${d.total} · failed ${d.fail} · open tickets ${d.open}`,
@@ -23,6 +26,9 @@ const L = {
     noUsage: '아직 사용량이 없어요 (qa-hub serve가 1분마다 보내요).', turns: (n) => `${n}턴`, failedN: (n) => `실패 ${n}`,
     reply: (a, b) => `응답 중앙 ${a}초 · p90 ${b}초`, slots: (r, m, q) => `처리 중 ${r}/${m}${q ? ` · 대기 ${q}` : ''}`, ofBudget: (b) => ` / 한도 $${b}`,
     costToday: (c) => ` · 오늘 $${c}`, tokens: (n) => `토큰 ${n}`,
+    invites: '개인 접속 코드', inviteBtn: '코드 만들기', invitePh: '테스터 이름', revoke: '회수', revoked: '회수됨',
+    lastUsed: (t) => `마지막 사용 ${t}`, neverUsed: '아직 안 씀', newCode: (n, c) => `${n}님 코드: ${c} — 지금 전달하세요. 다시 보여 주지 않아요`,
+    noInvites: '없어요. 모두 공용 코드를 써요.', confirmRevoke: (n) => `${n}님 코드를 회수할까요? 열려 있는 채팅도 닫혀요.`,
     runtimeOn: '로컬 런타임 연결됨', runtimeOff: '로컬 런타임 꺼짐 — 답과 상태 변경이 대기해요',
     nothing: '지금 기다리는 일이 없어요.', question: '질문', needsSpec: '명세 결정',
     summary: (d) => `테스터 ${d.testers}명 (접속 ${d.online}) · 케이스 ${d.done}/${d.total} · 실패 ${d.fail} · 열린 티켓 ${d.open}`,
@@ -65,8 +71,9 @@ $('#leave').addEventListener('click', () => {
 });
 
 async function load() {
-  const [data, hub] = await Promise.all([call('/api/admin/overview'), call('/api/hub')]);
+  const [data, hub, invites] = await Promise.all([call('/api/admin/overview'), call('/api/hub'), call('/api/invites').catch(() => null)]);
   state.data = data;
+  state.invites = invites;
   state.hub = hub;
   if (hub.language) {
     lang = L[hub.language] ? hub.language : 'en';
@@ -163,6 +170,16 @@ function render() {
       <span class="grow">${esc(p.name)}</span><span class="meta">${l('msgs', p.messages)}${p.clients.length > 1 ? ` · ${l('devices', p.clients.length)}` : ''} · ${esc(fmtTime(p.lastSeen, tz()))}</span></li>`)
     .join('');
 
+  // personal access codes
+  $('#invite-name').placeholder = l('invitePh');
+  const inv = state.invites;
+  $('#invite-count').textContent = inv ? inv.filter((x) => !x.revokedAt).length || '' : '';
+  $('#invites').innerHTML = !inv ? '' : inv.length
+    ? inv.map((x) => `<li class="row ${x.revokedAt ? 'done' : ''}"><span class="dot ${x.revokedAt ? 'off' : 'on'}"></span><span class="key">${esc(x.id)}</span>
+        <span class="grow">${esc(x.name)}</span><span class="meta">${x.revokedAt ? l('revoked') : x.lastUsed ? l('lastUsed', fmtTime(x.lastUsed, tz())) : l('neverUsed')}</span>
+        ${x.revokedAt ? '' : `<button class="plain" data-revoke="${esc(x.id)}" data-name="${esc(x.name)}">${l('revoke')}</button>`}</li>`).join('')
+    : `<li class="empty">${l('noInvites')}</li>`;
+
   // progress matrix
   const names = [...new Set(d.progress.map((p) => p.tester))];
   const cell = (w, id) => {
@@ -175,6 +192,31 @@ function render() {
 
   if (!state.sel) $('#detail').innerHTML = `<p class="faint">${l('pick')}</p>`;
 }
+
+$('#invite-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('#invite-name').value.trim();
+  if (!name) return;
+  try {
+    const r = await call('/api/invites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+    $('#invite-name').value = '';
+    $('#invite-new').textContent = l('newCode', r.name, r.code);
+    $('#invite-new').classList.remove('hidden');
+    await load();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+$('#invites').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-revoke]');
+  if (!b || !confirm(l('confirmRevoke', b.dataset.name))) return;
+  try {
+    await call(`/api/invites/${encodeURIComponent(b.dataset.revoke)}`, { method: 'DELETE' });
+    await load();
+  } catch (err) {
+    alert(err.message);
+  }
+});
 
 $('#filters').addEventListener('click', (e) => {
   const f = e.target.closest('[data-filter]')?.dataset.filter;

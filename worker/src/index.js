@@ -23,9 +23,13 @@
 //   PUT  /api/metrics                     sub-session usage published by the local runtime    daemon
 //   POST /api/shots                       upload a chat image (body = image)                  tester+
 //   GET  /shots/:key                      capture image (unguessable key)
+//   GET  /api/me                          the tester behind this code (invites fix the name)   tester+
+//   GET  /api/invites                     personal access codes (no codes, only metadata)       daemon|admin
+//   POST /api/invites                     { name } → { id, name, code } (the code is shown once) daemon|admin
+//   DELETE /api/invites/:id               revoke: the code stops working, open chats close      daemon|admin
 //   GET  /ws                              WebSocket → Relay
 import { Relay } from './relay.js';
-import { safeEqual, now, CLIENT_ID, SHOT_KEY } from './util.js';
+import { safeEqual, now, CLIENT_ID, SHOT_KEY, testerAuth, hubSettings, randomCode, sha256hex } from './util.js';
 
 export { Relay };
 
@@ -45,6 +49,7 @@ export default {
       if (res.status === 101) return res;
       const out = new Response(res.body, res); // DO responses have immutable headers
       for (const [k, v] of Object.entries(corsHeaders)) out.headers.set(k, v);
+      for (const [k, v] of Object.entries(securityHeaders(out.headers.get('content-type'), url))) out.headers.set(k, v);
       return out;
     } catch (err) {
       console.error(err);
@@ -59,7 +64,7 @@ async function route(req, env, url) {
   const notify = (to, msg) => relay.fetch('https://relay/send', { method: 'POST', body: JSON.stringify({ to, msg }) });
 
   if (p === '/ws') return relay.fetch(req);
-  if (p === '/api/health') return json({ ok: true, version: '0.1.9' });
+  if (p === '/api/health') return json({ ok: true, version: '0.1.10' });
 
   const shot = p.match(/^\/shots\/([\w-]{10,80})$/);
   if (shot && req.method === 'GET') {
@@ -78,11 +83,46 @@ async function route(req, env, url) {
 
   const isDaemon = await safeEqual((req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, ''), env.DAEMON_TOKEN ?? '');
   const isAdmin = !isDaemon && (await safeEqual(req.headers.get('x-admin-code') ?? '', env.ADMIN_CODE ?? ''));
-  const isTester = isDaemon || isAdmin || (await safeEqual(req.headers.get('x-access-code') ?? '', env.ACCESS_CODE ?? ''));
+  const who = isDaemon || isAdmin ? null : await testerAuth(env, req.headers.get('x-access-code') ?? '');
+  const invite = who?.invite ?? null; // a personal code: this tester's name is fixed
+  const isTester = isDaemon || isAdmin || Boolean(who);
   if (!isTester) return json({ error: 'invalid access code' }, 401);
   const need = (ok) => (ok ? null : json({ error: 'forbidden' }, 403));
   const body = async () => req.json().catch(() => ({}));
   const DB = env.DB;
+
+  if (p === '/api/me' && req.method === 'GET') return json({ name: invite?.name ?? null, invite: Boolean(invite) });
+
+  // ---------------- personal access codes ----------------
+  if (p === '/api/invites' && req.method === 'GET') {
+    const deny = need(isDaemon || isAdmin);
+    if (deny) return deny;
+    const { results } = await DB.prepare(
+      'SELECT id, name, created_at AS createdAt, revoked_at AS revokedAt, last_used AS lastUsed FROM invites ORDER BY created_at DESC',
+    ).all();
+    return json(results);
+  }
+  if (p === '/api/invites' && req.method === 'POST') {
+    const deny = need(isDaemon || isAdmin);
+    if (deny) return deny;
+    const name = String((await body()).name ?? '').trim().slice(0, 30);
+    if (!name) return json({ error: 'name required' }, 400);
+    const code = randomCode();
+    const id = randomCode(1);
+    await DB.prepare('INSERT INTO invites (id, name, code_hash, created_at) VALUES (?, ?, ?, ?)').bind(id, name, await sha256hex(code), now()).run();
+    await notify('admins', { type: 'changed', what: 'invites' });
+    return json({ id, name, code }, 201);
+  }
+  const inv = p.match(/^\/api\/invites\/([\w-]{1,20})$/);
+  if (inv && req.method === 'DELETE') {
+    const deny = need(isDaemon || isAdmin);
+    if (deny) return deny;
+    const r = await DB.prepare('UPDATE invites SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL').bind(now(), inv[1]).run();
+    if (!r.meta.changes) return json({ error: 'not found or already revoked' }, 404);
+    await relay.fetch('https://relay/kick', { method: 'POST', body: JSON.stringify({ inviteId: inv[1] }) });
+    await notify('admins', { type: 'changed', what: 'invites' });
+    return json({ ok: true });
+  }
 
   // ---------------- hub content ----------------
   if (p === '/api/hub' && req.method === 'GET') {
@@ -93,12 +133,11 @@ async function route(req, env, url) {
     const deny = need(isDaemon);
     if (deny) return deny;
     const b = await body();
-    await DB.prepare(
-      `INSERT INTO hub_content (key, value, updated_at) VALUES ('hub', ?, ?)
+    const settings = { sharedCode: b.access?.sharedCode !== false, imageRetentionDays: Number(b.access?.imageRetentionDays ?? 90) };
+    await DB.batch(['hub', 'settings'].map((key) => DB.prepare(
+      `INSERT INTO hub_content (key, value, updated_at) VALUES (?, ?, ?)
        ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    )
-      .bind(JSON.stringify(b), now())
-      .run();
+    ).bind(key, JSON.stringify(key === 'hub' ? b : settings), now())));
     await notify('all', { type: 'changed', what: 'hub' });
     return json({ ok: true });
   }
@@ -114,7 +153,7 @@ async function route(req, env, url) {
   }
   if (p === '/api/progress' && req.method === 'PUT') {
     const b = await body();
-    const tester = String(b.tester ?? '').trim().slice(0, 30);
+    const tester = invite ? invite.name : String(b.tester ?? '').trim().slice(0, 30); // a personal code marks only its own row
     const caseId = String(b.caseId ?? '');
     if (!tester || !/^[\w.-]{1,40}$/.test(caseId) || !PROGRESS.has(b.status)) {
       return json({ error: 'tester, caseId, status(pass|fail|blocked|todo) required' }, 400);
@@ -278,6 +317,10 @@ async function route(req, env, url) {
   if (p === '/api/messages' && req.method === 'GET') {
     const clientId = url.searchParams.get('clientId') ?? '';
     if (!CLIENT_ID.test(clientId)) return json({ error: 'clientId required' }, 400);
+    if (invite) {
+      const t = await DB.prepare('SELECT name FROM testers WHERE client_id = ?').bind(clientId).first();
+      if (t && t.name !== invite.name) return json({ error: 'forbidden' }, 403); // personal codes read only their own chats
+    }
     const { results } = await DB.prepare(
       'SELECT role, text, shots, created_at AS at FROM messages WHERE client_id = ? ORDER BY id DESC LIMIT 200',
     )
@@ -333,11 +376,24 @@ async function route(req, env, url) {
     const data = await req.arrayBuffer();
     if (data.byteLength > MAX_SHOT_BYTES) return json({ error: 'image must be 4MB or smaller' }, 413);
     const key = crypto.randomUUID();
-    await env.SHOTS.put(key, data, { metadata: { type, at: now() } });
+    const days = (await hubSettings(env)).imageRetentionDays;
+    await env.SHOTS.put(key, data, { metadata: { type, at: now() }, ...(days > 0 ? { expirationTtl: Math.max(60, Math.round(days * 86400)) } : {}) });
     return json({ key, url: `${url.origin}/shots/${key}` }, 201);
   }
 
   return json({ error: 'not found' }, 404);
+}
+
+/** Hardening for every response; HTML (the hub pages) also gets a content security policy. */
+function securityHeaders(contentType, url) {
+  const h = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
+  if (String(contentType ?? '').startsWith('text/html')) {
+    const ws = `wss://${url.host} ws://${url.host}`;
+    h['x-frame-options'] = 'DENY';
+    h['content-security-policy'] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+      `connect-src 'self' ${ws}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+  }
+  return h;
 }
 
 function json(data, status = 200, headers = {}) {

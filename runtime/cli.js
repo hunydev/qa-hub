@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { join, relative, resolve, dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { HARNESS, parseArgs, run, duration } from './lib/util.js';
+import { HARNESS, parseArgs, run, duration, readableCode } from './lib/util.js';
 import { loadInstance, CONFIG_FILE } from './lib/instance.js';
 import { hubApi } from './lib/api.js';
 import { controlClient } from './lib/control.js';
@@ -56,6 +56,9 @@ Running QA
   status                         overview for the developer (incl. sub-session usage today)
   usage [--days 7] [--json]      sub-session turns, time, cost and failures per day and per tester
   ticket KEY STATE [--note "..."]   STATE: fix-ready | closed | open | reopened  (fix-ready asks the reporter to re-verify)
+  invite NAME                    a personal access code for one tester (the name is fixed; shown once)
+  invites                        personal codes: who, last used, revoked
+  revoke NAME|ID                 the code stops working and the tester's open chat closes
   fixes                          fixes detected from commits ("fixes QA-3") / closed issues, held for a deploy
   deployed [--note "v1.2.3"]     the held fixes are on the test target: ask their reporters to re-check
   report [--out FILE]            end-of-QA report (markdown)
@@ -134,6 +137,31 @@ async function main() {
       const gaps = await createKnowledge(i).gaps();
       if (gaps.length) out(`Knowledge gaps: ${gaps.length} tester question(s) answered from the code — add them to the FAQ (qa-hub knowledge gaps)`);
       return;
+    }
+    case 'invite': {
+      const name = rest.join(' ').trim();
+      if (!name) die('usage: qa-hub invite <tester name>');
+      const i = await inst();
+      const r = await hubApi(i).post('/api/invites', { name });
+      const site = i.config.hub?.siteUrl ?? i.config.hub?.apiBase;
+      out(`personal code for ${r.name}: ${r.code}   (id ${r.id} — shown once; not stored locally)`);
+      out(`send it with the hub link: ${site}`);
+      if (i.config.hub?.sharedCode !== false) out('the shared access code still works too; set hub.sharedCode: false and publish to allow personal codes only');
+      return;
+    }
+    case 'invites': {
+      const list = await hubApi(await inst()).get('/api/invites');
+      if (!list.length) return out('no personal codes (qa-hub invite <name>)');
+      return out(list.map((x) => `${x.id}  ${x.name.padEnd(12)} created ${x.createdAt.slice(0, 10)}  ${x.revokedAt ? `REVOKED ${x.revokedAt.slice(0, 10)}` : `last used ${x.lastUsed?.slice(0, 16) ?? '-'}`}`).join('\n'));
+    }
+    case 'revoke': {
+      const target = rest.join(' ').trim();
+      if (!target) die('usage: qa-hub revoke <name|id>');
+      const api = hubApi(await inst());
+      const hits = (await api.get('/api/invites')).filter((x) => !x.revokedAt && (x.id === target || x.name === target));
+      if (!hits.length) die(`no active personal code for "${target}" (qa-hub invites)`);
+      for (const x of hits) await api.del(`/api/invites/${x.id}`);
+      return out(`revoked: ${hits.map((x) => `${x.name} (${x.id})`).join(', ')}`);
     }
     case 'fixes': {
       const list = await (await controlClient(await inst())).get('/fixes');
@@ -234,8 +262,8 @@ async function infra(sub) {
   if (sub === 'secrets') {
     const gen = (n) => randomBytes(n).toString('hex');
     const s = { ...i.secrets };
-    if (args.rotate || !s.accessCode) s.accessCode = `${slug.slice(0, 12)}-${gen(3)}`;
-    if (args.rotate || !s.adminCode) s.adminCode = `admin-${gen(6)}`;
+    if (args.rotate || !s.accessCode) s.accessCode = `${slug.slice(0, 12)}-${readableCode(3)}`;
+    if (args.rotate || !s.adminCode) s.adminCode = `admin-${readableCode(4)}`;
     if (args.rotate || !s.daemonToken) s.daemonToken = gen(24);
     await i.saveSecrets(s);
     await mkdir(workerDir, { recursive: true });
@@ -243,7 +271,8 @@ async function infra(sub) {
     await writeFile(bulk, JSON.stringify({ ACCESS_CODE: s.accessCode, ADMIN_CODE: s.adminCode, DAEMON_TOKEN: s.daemonToken }));
     out(`secrets saved in ${i.state('secrets.json')} (gitignored)`);
     out(`upload with: wrangler secret bulk "${bulk}" --config "${join(workerDir, 'wrangler.jsonc')}"`);
-    out('share the ACCESS code with testers and keep the ADMIN code for the developer view (both are in secrets.json).');
+    out('share the ACCESS code with testers (or give each one a personal code: qa-hub invite <name>) and keep the ADMIN code');
+    out('for the developer view (both are in secrets.json).');
     return;
   }
 
@@ -301,6 +330,18 @@ async function hub(sub) {
     for (const f of await readdir(join(HARNESS, 'hub'))) await cp(join(HARNESS, 'hub', f), join(outDir, f), { recursive: true });
     const sameOrigin = i.config.hub?.mode === 'worker-assets';
     await writeFile(join(outDir, 'config.js'), `window.QA_CONFIG = ${JSON.stringify({ apiBase: sameOrigin ? '' : apiBase })};\n`);
+    // Content security policy: only this hub's scripts, and only the Worker (HTTP + WebSocket) to talk to
+    const api = /^https?:\/\//.test(apiBase) ? new URL(apiBase) : null;
+    const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; " +
+      `img-src 'self' data: blob:${api ? ` ${api.origin}` : ''}; connect-src 'self'${api ? ` ${api.origin} ${api.origin.replace(/^http/, 'ws')}` : ''}`;
+    // Worker static assets (and Cloudflare Pages) read _headers; GitHub Pages cannot send headers, so the pages carry a <meta> too
+    await writeFile(join(outDir, '_headers'), `/*\n  Content-Security-Policy: ${csp}; frame-ancestors 'none'\n  X-Frame-Options: DENY\n` +
+      '  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n');
+    for (const page of ['index.html', 'admin.html']) {
+      const f = join(outDir, page);
+      const html = await readFile(f, 'utf8');
+      await writeFile(f, html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n  <meta http-equiv="Content-Security-Policy" content="${csp}" />`));
+    }
     return outDir;
   }
 

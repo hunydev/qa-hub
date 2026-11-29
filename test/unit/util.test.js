@@ -41,3 +41,13 @@ test('resolveCommand runs an npm .cmd shim through node on Windows', { skip: pro
 test('resolveCommand leaves plain commands alone elsewhere', { skip: process.platform === 'win32' }, () => {
   assert.deepEqual(resolveCommand('claude'), ['claude', []]);
 });
+
+test('readable codes: groups of 4 from an alphabet without look-alikes; old short codes are flagged', async () => {
+  const { readableCode, weakAccessCode } = await import('../../runtime/lib/util.js');
+  const c = readableCode(3);
+  assert.match(c, /^[a-hj-km-np-z2-9]{4}-[a-hj-km-np-z2-9]{4}-[a-hj-km-np-z2-9]{4}$/);
+  assert.notEqual(readableCode(3), c);
+  assert.equal(weakAccessCode('huddle-2d7f4e'), true, 'qa-hub < 0.1.10: 6 hex characters');
+  assert.equal(weakAccessCode(`huddle-${c}`), false);
+  assert.equal(weakAccessCode('short'), true);
+});

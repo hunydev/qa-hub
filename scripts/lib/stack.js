@@ -135,7 +135,7 @@ export async function startStack(o = {}) {
   const upload = async (body, type, role = 'tester') => fetch(`${api}/api/shots`, { method: 'POST', headers: { ...as(role), 'content-type': type }, body });
 
   /** A tester connected to the relay. */
-  function tester(name, clientId) {
+  function tester(name, clientId, code = secrets.accessCode) {
     const ws = new WebSocket(`${api.replace('http', 'ws')}/ws`);
     const replies = [];
     const timeline = []; // statuses with arrival time (load test)
@@ -149,10 +149,12 @@ export async function startStack(o = {}) {
         if (m.type === 'status') statuses.push(m.state), timeline.push({ state: m.state, at: Date.now() });
       };
       ws.onclose = (ev) => reject(new Error(`closed ${ev.code}`));
-      ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', code: secrets.accessCode, name, clientId }));
+      ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', code, name, clientId }));
     });
+    const closed = new Promise((r) => ws.addEventListener('close', (ev) => r(ev.code)));
     return {
       clientId,
+      closed,
       ready,
       statuses,
       timeline,

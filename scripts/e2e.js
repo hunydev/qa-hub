@@ -21,7 +21,7 @@ let secrets;
 const qa = (...args) => s.qa(...args);
 const as = (role) => s.as(role);
 const get = (path, role) => s.get(path, role);
-const tester = (name, clientId) => s.tester(name, clientId);
+const tester = (...args) => s.tester(...args);
 const upload = (body, type, role) => s.upload(body, type, role);
 
 // a tiny valid PNG (1×1)
@@ -301,4 +301,64 @@ test('reverify.on = deploy holds the fix until "qa-hub deployed"', async () => {
   } finally {
     writeFileSync(cfgFile, original);
   }
+});
+
+// ---------------- security ----------------
+
+test('hub pages get a content security policy and no framing; API responses are not sniffed', async () => {
+  const page = await fetch(`${API}/`);
+  assert.match(page.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+  assert.match(page.headers.get('content-security-policy') ?? '', /script-src 'self'/);
+  assert.equal(page.headers.get('x-frame-options'), 'DENY');
+  const apiRes = await fetch(`${API}/api/health`);
+  assert.equal(apiRes.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(apiRes.headers.get('referrer-policy'), 'no-referrer');
+});
+
+test('a personal code fixes the tester name, sees only its own chats, and can be revoked', async () => {
+  const out = await qa('invite', '나초대');
+  const code = out.match(/personal code for 나초대: ([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})/)?.[1];
+  assert.ok(code, out);
+  const withCode = (path, init = {}) => fetch(`${API}${path}`, { ...init, headers: { 'x-access-code': code, 'content-type': 'application/json', ...(init.headers ?? {}) } });
+  assert.deepEqual(await (await withCode('/api/me')).json(), { name: '나초대', invite: true });
+
+  const t = tester('가짜이름', 'sim-invite-0001', code);
+  await t.ready;
+  const key = (await t.next('BUG 초대 코드로 제보해요')).match(/QA-\d+/)[0];
+  assert.equal((await get(`/api/tickets/${key}`)).body.reporter, '나초대', 'the reporter is the name on the code');
+
+  await withCode('/api/progress', { method: 'PUT', body: JSON.stringify({ tester: '박테스터', caseId: 'TC-09', status: 'fail' }) });
+  const marks = (await get('/api/progress')).body.filter((p) => p.caseId === 'TC-09');
+  assert.ok(marks.some((p) => p.tester === '나초대') && !marks.some((p) => p.tester === '박테스터'), 'marks only its own row');
+  const other = tester('다른사람', 'sim-other-0001'); // the shared code
+  await other.ready;
+  other.close();
+  assert.equal((await withCode('/api/messages?clientId=sim-other-0001')).status, 403, 'not other testers\' chats');
+  assert.equal((await withCode('/api/messages?clientId=sim-invite-0001')).status, 200);
+
+  assert.match(await qa('invites'), /나초대 .*last used/);
+  assert.match(await qa('revoke', '나초대'), /revoked: 나초대/);
+  assert.equal(await t.closed, 4003, 'the open chat is closed');
+  assert.equal((await withCode('/api/status')).status, 401);
+  assert.match(await qa('invites'), /나초대 .*REVOKED/);
+});
+
+test('with hub.sharedCode false only personal codes work', async () => {
+  const cfgFile = join(dir, 'qa-hub.config.json');
+  const original = readFileSync(cfgFile, 'utf8');
+  const cfg = JSON.parse(original);
+  cfg.hub.sharedCode = false;
+  writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
+  try {
+    await qa('publish');
+    assert.equal((await get('/api/status', 'tester')).status, 401);
+    const code = (await qa('invite', '나만코드')).match(/: ([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})/)[1];
+    assert.equal((await fetch(`${API}/api/status`, { headers: { 'x-access-code': code } })).status, 200);
+    const shared = tester('공용', 'sim-shared-0001');
+    await assert.rejects(shared.ready, /closed 4003/);
+  } finally {
+    writeFileSync(cfgFile, original);
+    await qa('publish');
+  }
+  assert.equal((await get('/api/status', 'tester')).status, 200);
 });

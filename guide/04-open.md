@@ -29,7 +29,11 @@ Expect: a follow-up question or a ticket, and a `NEW TICKET` event for you. Dele
 
 Draft a message for the developer to send (in `config.language`):
 - what to test and until when (`service.version`, dates)
-- hub URL (`hub.siteUrl`, or `hub.apiBase` in worker-assets mode) and the **access code** (`.qa-hub/state/secrets.json` → `accessCode`)
+- hub URL (`hub.siteUrl`, or `hub.apiBase` in worker-assets mode) and an access code: either the shared one
+  (`.qa-hub/state/secrets.json` → `accessCode`) or, better, a **personal code per tester**: `qa-hub invite "김민지"`
+  prints a code that only works with that name. Send each tester their own code (not in a group channel).
+  `qa-hub revoke "김민지"` turns it off and closes their open chat; `qa-hub invites` lists them. With personal codes
+  for everyone, set `hub.sharedCode: false` and `qa-hub publish` so the shared code stops working.
 - where to test (`target.url`, access notes)
 - "Tell the QA agent in the chat — no ticket format needed"
 - "Keep the hub open next to the app (it works as a narrow side panel): it shows one case at a time — follow the steps,

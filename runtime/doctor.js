@@ -1,7 +1,7 @@
 // qa-hub doctor — check everything the developer's agent needs before opening QA.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HARNESS, run } from './lib/util.js';
+import { HARNESS, run, weakAccessCode } from './lib/util.js';
 import { loadInstance } from './lib/instance.js';
 import { loadContent, lintContent } from './lib/content.js';
 import { createKnowledge, knowledgeWarnings } from './lib/knowledge.js';
@@ -49,6 +49,8 @@ export async function doctor(args) {
   section('secrets');
   const s = inst.secrets;
   s.accessCode && s.adminCode && s.daemonToken ? ok('access, admin and daemon secrets present') : bad('secrets missing', 'qa-hub infra secrets');
+  if (s.accessCode && weakAccessCode(s.accessCode)) warn('the shared access code is short (made before 0.1.10) — qa-hub infra secrets --rotate, then wrangler secret bulk; or use personal codes (qa-hub invite)');
+  if (cfg.hub?.sharedCode === false) ok('shared access code off — testers use personal codes (qa-hub invite)');
 
   section('sub-session runner');
   try {
@@ -89,6 +91,9 @@ export async function doctor(args) {
         : warn(`${base} runs Worker v${h.version ?? '?'}, harness is v${mine} — redeploy: wrangler deploy --config .qa-hub/state/worker/wrangler.jsonc`);
       const r = await fetch(`${base}/api/admin/overview`, { headers: { authorization: `Bearer ${s.daemonToken}` } });
       r.ok ? ok('daemon token accepted') : bad(`daemon token rejected (${r.status})`, 'wrangler secret bulk state/worker/secrets.json');
+      const inv = await fetch(`${base}/api/invites`, { headers: { authorization: `Bearer ${s.daemonToken}` } });
+      inv.ok ? ok(`personal codes: ${(await inv.json()).filter((x) => !x.revokedAt).length} active`)
+        : warn(`personal codes unavailable (${inv.status}) — apply the schema again: wrangler d1 execute … --remote --file worker/schema.sql`);
       const hub = await fetch(`${base}/api/hub`, { headers: { authorization: `Bearer ${s.daemonToken}` } }).then((r) => r.json());
       hub.empty ? warn('hub content not published yet (qa-hub publish)') : ok(`hub content published ${hub.publishedAt ?? ''}`);
     } catch (e) {

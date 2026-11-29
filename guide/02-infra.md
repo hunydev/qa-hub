@@ -24,6 +24,7 @@ wrangler d1 create qa-hub-<name>                     # → database_id
 wrangler kv namespace create qa-hub-<name>-shots     # → id
 qa-hub infra config --d1 <database_id> --kv <id> [--origins https://OWNER.github.io] [--assets]
 qa-hub infra secrets                                 # access code, admin code, daemon token → .qa-hub/state/
+                                                     # (made before 0.1.10? add --rotate: older codes were short)
 wrangler d1 execute qa-hub-<name> --remote --file <harness>/worker/schema.sql --config .qa-hub/state/worker/wrangler.jsonc
 qa-hub hub build                                     # only with --assets (hub served by the Worker)
 wrangler deploy --config .qa-hub/state/worker/wrangler.jsonc

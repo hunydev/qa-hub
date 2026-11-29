@@ -20,6 +20,7 @@ export function hubApi(inst) {
     post: (p, b) => call('POST', p, b ?? {}),
     put: (p, b) => call('PUT', p, b ?? {}),
     patch: (p, b) => call('PATCH', p, b ?? {}),
+    del: (p) => call('DELETE', p),
     wsUrl: () => base.replace(/^http/, 'ws') + '/ws',
     shotUrl: (key) => `${base}/shots/${key}`,
   };
