@@ -20,6 +20,7 @@ export async function loadContent(inst) {
     language: inst.config.language ?? 'en',
     timezone: getTimeZone(),
     theme: inst.config.hub?.theme ?? {},
+    access: { sharedCode: inst.config.hub?.sharedCode !== false, imageRetentionDays: inst.config.hub?.imageRetentionDays ?? 90 },
     service: inst.config.service ?? {},
     target: inst.config.target ?? {},
     areas: inst.config.areas ?? [],

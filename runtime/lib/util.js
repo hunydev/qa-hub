@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,3 +79,15 @@ export function duration(s, fallbackMs) {
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// no 0/o, 1/l/i: easy to read out loud and type (same alphabet as the Worker's invite codes)
+const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+/** e.g. "7kq2-m9xp-4hta": `groups` × 4 characters, ~5 bits each */
+export function readableCode(groups = 3) {
+  const bytes = randomBytes(groups * 4);
+  const chars = [...bytes].map((b) => ALPHABET[b % ALPHABET.length]).join('');
+  return chars.match(/.{4}/g).join('-');
+}
+
+/** Codes made by qa-hub before 0.1.10 ended in 6 hex characters (24 bits): guessable without rate limits. */
+export const weakAccessCode = (code) => /-[0-9a-f]{6}$/.test(String(code ?? '')) || String(code ?? '').replace(/[^a-z0-9]/gi, '').length < 12;

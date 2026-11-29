@@ -29,6 +29,8 @@ $('#gate-form').addEventListener('submit', async (e) => {
   state.code = $('#gate-code').value.trim();
   try {
     await call('/api/status');
+    const me = await call('/api/me').catch(() => ({}));
+    if (me.invite) state.name = me.name; // a personal code comes with the tester's name
     store.set('qa:name', state.name);
     store.set('qa:code', state.code);
     start();
@@ -420,6 +422,15 @@ $('#file-input').addEventListener('change', (e) => {
 async function start() {
   $('#gate').classList.add('hidden');
   $('#app').classList.remove('hidden');
+  try {
+    const me = await call('/api/me');
+    if (me.invite && me.name !== state.name) store.set('qa:name', (state.name = me.name));
+  } catch (err) {
+    if (err.status === 401) {
+      store.del('qa:code');
+      return location.reload();
+    }
+  }
   $('#me-name').textContent = state.name;
   try {
     await loadHub();

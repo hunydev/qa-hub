@@ -87,3 +87,13 @@ CREATE TABLE IF NOT EXISTS counters (
   name  TEXT PRIMARY KEY,
   value INTEGER NOT NULL
 );
+
+-- Per-tester access codes (qa-hub invite). Only a hash of the code is stored.
+CREATE TABLE IF NOT EXISTS invites (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  code_hash  TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL,
+  revoked_at TEXT,
+  last_used  TEXT
+);

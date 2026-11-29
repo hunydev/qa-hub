@@ -12,7 +12,7 @@
 //   → daemon : welcome{testers[]} chat{clientId,name,text,shots[]} question_answered{id} ticket_state{key,state,note}
 //   → admin  : welcome{daemonOnline,testers[]} presence{…} live{clientId,name,role,text,shots} status{clientId,state} changed{what}
 import { DurableObject } from 'cloudflare:workers';
-import { safeEqual, now, CLIENT_ID, SHOT_KEY } from './util.js';
+import { safeEqual, now, CLIENT_ID, SHOT_KEY, testerAuth } from './util.js';
 
 export class Relay extends DurableObject {
   constructor(ctx, env) {
@@ -23,6 +23,12 @@ export class Relay extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === '/status') return Response.json(this.status());
+    if (url.pathname === '/kick' && req.method === 'POST') {
+      // a revoked personal code: close its open chats
+      const { inviteId } = await req.json();
+      for (const ws of this.sockets((a) => a.role === 'tester' && a.inviteId && a.inviteId === inviteId)) ws.close(4003, 'access revoked');
+      return Response.json({ ok: true });
+    }
     if (url.pathname === '/send' && req.method === 'POST') {
       // internal: { to: 'testers'|'admins'|'all'|'daemon', msg }
       const { to, msg } = await req.json();
@@ -145,11 +151,12 @@ export class Relay extends DurableObject {
       return;
     }
 
-    if (!(await safeEqual(msg.code, this.env.ACCESS_CODE))) return ws.close(4003, 'bad access code');
-    const name = String(msg.name ?? '').trim().slice(0, 30);
+    const who = await testerAuth(this.env, msg.code);
+    if (!who) return ws.close(4003, 'bad access code');
+    const name = who.invite ? who.invite.name : String(msg.name ?? '').trim().slice(0, 30); // a personal code fixes the name
     const clientId = String(msg.clientId ?? '');
     if (!name || !CLIENT_ID.test(clientId)) return ws.close(4002, 'name and clientId required');
-    ws.serializeAttachment({ role: 'tester', name, clientId });
+    ws.serializeAttachment({ role: 'tester', name, clientId, inviteId: who.invite?.id ?? null });
     const t = now();
     await this.env.DB.prepare(
       `INSERT INTO testers (client_id, name, first_seen, last_seen) VALUES (?, ?, ?, ?)
