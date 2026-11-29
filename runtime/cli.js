@@ -14,6 +14,7 @@ import { waitForEvents, describe } from './lib/watch.js';
 import { summarize, reportMarkdown, ticketsCsv } from './lib/report.js';
 import { readTurns, summarize as usageOf, byDay, usageLine } from './lib/metrics.js';
 import { fmtDate } from './lib/time.js';
+import { recommendedSlots } from './lib/capacity.js';
 
 const args = parseArgs(process.argv.slice(2));
 const [cmd, ...rest] = args._;
@@ -203,6 +204,7 @@ async function init() {
   cfg.timezone = args.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
   if (args.tracker) cfg.tracker = args.tracker === 'github' ? { type: 'github', repo: args.repo ?? '<owner/name>' } : { type: 'builtin' };
   if (args.runner) cfg.subsession.runner = args.runner;
+  cfg.subsession.maxConcurrent = recommendedSlots(); // from this PC's RAM (lib/capacity.js)
   if (args.agent) {
     cfg.supervisor.agent = args.agent;
     cfg.supervisor.wake = args.agent === 'claude-code' ? 'background' : 'wait-loop';

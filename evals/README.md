@@ -49,5 +49,31 @@ The Codex run's one failure was not the model: `qa-hub serve` lost the relay for
 "The QA agent is offline … your message has been saved" — but saved messages were never delivered. The relay now queues
 messages sent while the runtime is offline and hands them over when it reconnects (0.1.6); the scenario then passed.
 
+## Load — `npm run load`
+
+```bash
+npm run load -- --testers 5,10,20 --concurrent 3,6                      # harness only: a fake model that thinks 10 s
+npm run load -- --runner claude --model haiku --testers 10,20 --concurrent 3,6   # real model, ~$0.25
+```
+N testers send a message at the same moment. Reported per run: one turn's time, reply median / p90 / last, the longest
+queue wait, replies per minute, peak memory of everything `qa-hub serve` started (runner CLIs, MCP servers), failures.
+
+2026-11-29 · v0.1.8 · Windows 11 (16 GB, 12 cores), Worker in WSL:
+
+| Model | Testers at once | maxConcurrent | One turn | Reply median | Last reply | Peak memory | Failed |
+|---|---|---|---|---|---|---|---|
+| Claude haiku | 10 | 3 | 8.2s | 26.7s | 35.1s | 1047 MB | 0 |
+| Claude haiku | 20 | 3 | 8.6s | 35.2s | 63.0s | 1042 MB | 0 |
+| Claude haiku | 10 | 6 | 9.3s | 12.3s | 20.4s | 1915 MB | 0 |
+| Claude haiku | 20 | 6 | 8.7s | 19.3s | 35.0s | 2017 MB | 0 |
+| fake (10 s) | 10 | 3 | 11.0s | 23.5s | 44.1s | 218 MB | 0 |
+
+- **No failures** up to 20 testers sending at once; the queue drains in order (last reply ≈ rounds × one turn).
+- **Memory decides the slots**: one running turn (Claude CLI + qa MCP server) takes 330–350 MB. `qa-hub init` sets
+  `maxConcurrent` to a quarter of the RAM (2–6 slots); `qa-hub doctor` warns when the slots do not fit in free memory.
+- **Harness overhead** is about 1 s per turn on a native file system (fake model: 11 s turn for 10 s of "thinking").
+  Running `serve` from WSL on `/mnt/c` costs about 7 s more per turn — keep the project on the native file system.
+- Real QA rarely has 20 messages in the same second; testers waiting see "other testers are being answered".
+
 Add a row when you change something that can move these numbers. Add scenarios when a real QA round shows a
 behavior the suite does not cover.

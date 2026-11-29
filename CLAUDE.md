@@ -29,4 +29,6 @@ Checks (CI runs all three on every PR — `.github/workflows/ci.yml`)
 - `npm run eval -- --runner claude|codex` — real sub-session models on scripted Huddle testers, scored (planted bugs,
   cause, duplicates, needless tickets/questions, time, cost). Run it after changing the prompt, tools, search or runner
   settings, and add a row to `evals/README.md`. Costs model usage; not in CI.
+- `npm run load -- --testers 10,20 --concurrent 3,6 [--runner claude]` — N testers at once: waits, failures, memory
+  (results in `evals/README.md`; capacity defaults in `runtime/lib/capacity.js`).
 - Manual rehearsal with Huddle: `examples/README.md`.

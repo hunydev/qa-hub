@@ -9,7 +9,9 @@ qa-hub serve · <Service> · runner=claude · tracker=github · control http://1
 relay connected. testers online: none
 ```
 It connects out to the Worker (no inbound ports), runs one sub-session per tester, and keeps the question box.
-If the PC sleeps or `serve` stops, the hub shows "offline" and messages are only stored.
+If the PC sleeps or `serve` stops, the hub shows "offline"; messages sent meanwhile are kept and answered when `serve`
+is back. Keep the PC awake during test hours, and run `serve` from the native file system (not WSL `/mnt/c`).
+Capacity: see `subsession.maxConcurrent` in [01-diagnose.md](01-diagnose.md) and the load numbers in `evals/README.md`.
 
 ## 4.2 Start supervising
 
