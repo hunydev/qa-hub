@@ -12,7 +12,7 @@
       <h1 class="js-title">QA hub</h1>
       <p class="muted" data-i18n="nameNote"></p>
       <form id="gate-form">
-        <label><span data-i18n="name"></span><input id="gate-name" required maxlength="30" data-i18n-ph="namePh" /></label>
+        <label><span data-i18n="name"></span><input id="gate-name" maxlength="30" autocomplete="name" data-i18n-ph="namePh" /></label>
         <label><span data-i18n="code"></span><input id="gate-code" required type="password" autocomplete="off" data-i18n-ph="codePh" /></label>
         <button type="submit" class="primary" data-i18n="enter"></button>
         <p id="gate-error" class="error"></p>
@@ -37,26 +37,26 @@
 
       <section class="work">
         <div id="alerts"></div>
-        <div class="tabs" role="tablist">
-          <button data-tab="work" data-i18n="tabWork"></button>
-          <button data-tab="mine"><span data-i18n="mine"></span><span class="count" id="mine-count"></span></button>
-          <button data-tab="tickets"><span data-i18n="tickets"></span><span class="count" id="tickets-count"></span></button>
-          <button data-tab="team" data-i18n="team"></button>
-          <button data-tab="spec" data-i18n="spec"></button>
-          <button data-tab="guide" data-i18n="guide"></button>
+        <div class="tabs" role="tablist" aria-label="views">
+          <button role="tab" data-tab="work" data-i18n="tabWork"></button>
+          <button role="tab" data-tab="mine"><span data-i18n="mine"></span><span class="count" id="mine-count"></span></button>
+          <button role="tab" data-tab="tickets"><span data-i18n="tickets"></span><span class="count" id="tickets-count"></span></button>
+          <button role="tab" data-tab="team" data-i18n="team"></button>
+          <button role="tab" data-tab="spec" data-i18n="spec"></button>
+          <button role="tab" data-tab="guide" data-i18n="guide"></button>
         </div>
 
-        <div class="pane" data-pane="work">
+        <div class="pane" role="tabpanel" data-pane="work">
           <p id="not-published" class="muted hidden" data-i18n="notPublished"></p>
           <div class="target"><span data-i18n="target"></span><a id="target-link" target="_blank" rel="noopener"></a><span id="target-notes" class="faint"></span></div>
           <select id="case-picker" class="case-picker" aria-label="case"></select>
           <div id="case"></div>
         </div>
-        <div class="pane hidden" data-pane="mine"><ul id="my-tickets" class="list"></ul></div>
-        <div class="pane hidden" data-pane="tickets"><ul id="all-tickets" class="list"></ul></div>
-        <div class="pane hidden" data-pane="team"><p id="online" class="muted"></p><div class="table-wrap"><table id="team-table" class="matrix"></table></div></div>
-        <div class="pane hidden" data-pane="spec"><div id="spec-body" class="prose"></div></div>
-        <div class="pane hidden" data-pane="guide"><div id="guide-body" class="prose"></div><p><button id="guide-done" class="primary" data-i18n="startTesting"></button></p></div>
+        <div class="pane hidden" role="tabpanel" data-pane="mine"><ul id="my-tickets" class="list"></ul></div>
+        <div class="pane hidden" role="tabpanel" data-pane="tickets"><ul id="all-tickets" class="list"></ul></div>
+        <div class="pane hidden" role="tabpanel" data-pane="team"><p id="online" class="muted"></p><div class="table-wrap"><table id="team-table" class="matrix"></table></div></div>
+        <div class="pane hidden" role="tabpanel" data-pane="spec"><div id="spec-body" class="prose"></div></div>
+        <div class="pane hidden" role="tabpanel" data-pane="guide"><div id="guide-body" class="prose"></div><p><button id="guide-done" class="primary" data-i18n="startTesting"></button></p></div>
       </section>
 
       <aside class="chat">

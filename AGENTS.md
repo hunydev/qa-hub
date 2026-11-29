@@ -33,14 +33,14 @@ Agent-specific notes: [guide/agents/claude-code.md](guide/agents/claude-code.md)
 - **The human logs in.** `wrangler login`, `gh auth login`, `claude auth login`, `codex login`: start the command, pass the URL on, wait.
   Never type passwords or approve trust / permission dialogs on the human's behalf.
 - **Ask before creating anything outside the project**: Cloudflare resources, GitHub repos, labels, Pages sites. Say what and where.
-- **Never commit secrets.** They live in `.qa-hub/state/` (gitignored). Do not paste them into chat logs unless the developer asks for the access code to share.
+- **Never commit secrets.** They live in the instance's local state folder, outside the project (`qa-hub status` prints where). Do not paste them into chat logs unless the developer asks for the access code to share.
 - **Do not invent the spec.** Derive it from code and docs; ask the developer about anything you cannot confirm.
 - Run `qa-hub doctor` whenever something looks off. Each ❌ comes with a fix.
 
 ## Running the CLI
 
 ```bash
-npm install                     # once, in this harness directory
+npm install --omit=dev          # once, in this harness directory (dev tools are only for working on qa-hub)
 node <harness>/runtime/cli.js <command>     # or: npm link → qa-hub <command>
 ```
 Run commands from the project root (the folder that contains `.qa-hub/`) or pass `--instance <project>/.qa-hub`.

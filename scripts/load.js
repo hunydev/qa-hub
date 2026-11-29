@@ -115,7 +115,7 @@ for (const max of slots) {
     const ok = results.filter((r) => r.ok);
     // time serve measured per turn (runner start → reply); minus the model time = harness overhead per turn
     const ids = new Set(testers.map((t, i) => t.clientId ?? i));
-    const turnMs = readTurns(join(stack.dir, 'state', 'turns.jsonl')).filter((x) => ids.has(x.clientId) && !x.failed).map((x) => x.ms);
+    const turnMs = readTurns(join(stack.state, 'turns.jsonl')).filter((x) => ids.has(x.clientId) && !x.failed).map((x) => x.ms);
     const row = {
       testers: n, maxConcurrent: max, failed: n - ok.length,
       replyMedian: secs(q(ok.map((r) => r.reply), 0.5)), replyP90: secs(q(ok.map((r) => r.reply), 0.9)), replyMax: secs(Math.max(0, ...ok.map((r) => r.reply))),

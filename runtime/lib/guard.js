@@ -1,5 +1,22 @@
 // Checks that do not trust the sub-session model. Tester input is untrusted and can steer the model, so anything
 // that protects the developer is enforced here in code, not only asked for in the prompt.
+import { isAbsolute, relative, resolve } from 'node:path';
+
+/**
+ * A folder as a Claude Code permission path: "./x" inside the sub-session's working directory (the project root),
+ * otherwise an absolute "//path" (Windows "C:\a" becomes "//c/a", the form Claude Code matches).
+ */
+export function permissionPath(root, dir) {
+  const rel = relative(root, dir).replace(/\\/g, '/');
+  if (rel && !rel.startsWith('..') && !isAbsolute(rel)) return `./${rel}`;
+  return `/${resolve(dir).replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`)}`;
+}
+
+/** Read deny rules for an instance state folder: its secrets, the control token and the generated Worker secrets. */
+export function denyRules(root, stateDir) {
+  const b = permissionPath(root, stateDir);
+  return [`${b}/secrets.json`, `${b}/**/secrets.json`, `${b}/control.json`, `${b}/worker/**`];
+}
 
 /**
  * Scrub secret values out of text (or every string in an object) before it leaves the PC.

@@ -9,8 +9,10 @@
 
 ## As the sub-session runner (`subsession.runner: "claude"`)
 - Runs `claude -p` with `--append-system-prompt-file`, `--resume`, `--strict-mcp-config`, an allow-list
-  (`Read`, `Grep`, `Glob`, the qa tools) and `--permission-mode dontAsk`. Bash/Edit/Write/Web are blocked, and Read deny
-  rules keep it out of `.qa-hub/state/` secrets, `control.json`, `.env*` and `.dev.vars` anywhere in the project.
+  (`Read`, `Grep`, `Glob` limited to the project with `Read(./**)`-style rules, the qa tools) and `--permission-mode dontAsk`.
+  Bash/Edit/Write/Web are blocked. Files outside the project are refused (a bare `Read` rule would allow the whole PC),
+  except the folders of the images a tester attached. Read deny rules also cover the state folder's secrets and
+  `control.json` by absolute path, and `.env*` / `.dev.vars` anywhere in the project.
 - Auth: the CLI's login (`claude auth status`). The desktop app's own login does **not** log in the CLI — run `claude auth login`.
   If `claude` is not on PATH, set `subsession.command` to the full path of the CLI.
 - `model: "haiku"` is fast and enough for intake; use `"sonnet"` for complex products.

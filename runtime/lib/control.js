@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 export async function controlClient(inst) {
   const file = inst.state('control.json');
-  if (!existsSync(file)) throw new Error('qa-hub serve is not running (no .qa-hub/state/control.json). Start it with "qa-hub serve".');
+  if (!existsSync(file)) throw new Error('qa-hub serve is not running for this project. Start it with "qa-hub serve --detach".');
   const c = JSON.parse(await readFile(file, 'utf8'));
   async function call(method, path, body, signal) {
     let res;

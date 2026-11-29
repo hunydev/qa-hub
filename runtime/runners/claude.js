@@ -38,7 +38,9 @@ export function claudeRunner(opts) {
         JSON.stringify({ mcpServers: { [input.mcp.server]: { command: input.mcp.command, args: input.mcp.args, env: input.mcp.env } } }),
       );
       const sessionId = input.sessionId ?? randomUUID();
-      const allowed = ['Read', 'Grep', 'Glob', ...input.mcp.tools.map((t) => `mcp__${input.mcp.server}__${t}`)];
+      // Built-in readers only inside the working directory (the project) and the --add-dir image folders: a bare
+      // "Read" would also allow any other file on the PC.
+      const allowed = ['Read(./**)', 'Grep(./**)', 'Glob(./**)', ...input.mcp.tools.map((t) => `mcp__${input.mcp.server}__${t}`)];
       let message = input.message;
       if (input.images.length) {
         message += `\n\nAttached images (open them with Read):\n${input.images.map((p) => `- ${p}`).join('\n')}`;

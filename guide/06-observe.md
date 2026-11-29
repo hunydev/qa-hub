@@ -42,9 +42,9 @@ each tester's conversation, case matrix.
 | Data | Where |
 |---|---|
 | Tickets | GitHub Issues (`qa` label) or the hub board; `qa-hub export --format csv\|md` |
-| Conversations | hub (developer view) · `.qa-hub/state/sessions.json` maps testers to sub-session IDs |
-| Images testers attached | Worker KV, linked from tickets; local copies in `.qa-hub/state/shots/` |
+| Conversations | hub (developer view) · `sessions.json` in the local state folder maps testers to sub-session IDs; `qa-hub session reset <name>` starts a stuck one fresh |
+| Images testers attached | Worker KV, linked from tickets; local copies in `shots/` in the local state folder |
 | Supervisor decisions | `.qa-hub/knowledge/decisions.md` (searched by sub-sessions); promoted ones in `.qa-hub/decisions-archive.md` |
-| Knowledge gaps | `.qa-hub/state/knowledge-gaps.jsonl` (local, gitignored) — `qa-hub knowledge gaps` |
+| Knowledge gaps | `knowledge-gaps.jsonl` in the local state folder — `qa-hub knowledge gaps` |
 | Runtime log | the `qa-hub serve` output |
-| Sub-session turns (time, cost, tokens, tools, failures) | `.qa-hub/state/turns.jsonl` — `qa-hub usage` |
+| Sub-session turns (time, cost, tokens, tools, failures) | `turns.jsonl` in the local state folder — `qa-hub usage` |

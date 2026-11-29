@@ -31,6 +31,56 @@ export function applyTheme(theme) {
   if (accent && CSS.supports('color', accent)) document.documentElement.style.setProperty('--accent', accent);
 }
 
+/** A short message in a live region instead of alert(): screen readers announce it and nothing blocks the page. */
+export function notify(msg) {
+  let box = document.getElementById('toast');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'toast';
+    box.className = 'toast';
+    box.setAttribute('role', 'alert');
+    document.body.append(box);
+  }
+  box.textContent = msg;
+  box.classList.add('on');
+  clearTimeout(notify.timer);
+  notify.timer = setTimeout(() => box.classList.toggle('on', false), 6000);
+}
+
+/**
+ * Keyboard for the clickable rows and steps (role=button / checkbox on a non-button element): Enter or Space clicks,
+ * and focus comes back to the same item after the list re-renders.
+ */
+export function keyboardClicks() {
+  const KEYS = ['data-case', 'data-step', 'data-sel', 'data-tab'];
+  document.addEventListener('keydown', (e) => {
+    const el = e.target;
+    if (!(e.key === 'Enter' || e.key === ' ') || !el.matches?.('[role="button"], [role="checkbox"]') || /^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    e.preventDefault();
+    const attr = KEYS.find((k) => el.hasAttribute(k));
+    const val = attr && el.getAttribute(attr);
+    el.click();
+    if (!attr) return;
+    const back = () => !el.isConnected && document.querySelector(`[${attr}="${CSS.escape(val)}"]`)?.focus();
+    setTimeout(back, 0);
+    setTimeout(back, 400); // lists that re-render after a request
+  });
+}
+
+/** ARIA tabs: arrow keys, Home and End move between them. */
+export function tabKeys(root, select) {
+  root.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = [...root.querySelectorAll('[role="tab"]')];
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const j = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[j].focus();
+    select(tabs[j]);
+    e.preventDefault();
+  });
+}
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Inline markdown: images (only this hub's own /shots/), code, bold, italic, links */
@@ -163,7 +213,8 @@ export function connectRelay(hello, onMessage, onState) {
 const STR = {
   en: {
     hub: 'QA hub', enter: 'Enter', name: 'Your name', code: 'Access code', adminCode: 'Admin code', namePh: 'Jane Doe',
-    codePh: 'Code shared by the team, or your personal code', nameNote: 'Your name is recorded as the reporter on tickets. A personal code comes with your name.',
+    codePh: 'Code shared by the team, or your personal code', nameNote: 'Your name is recorded as the reporter on tickets. With a personal code you can leave it empty.',
+    nameNeeded: 'Enter your name (a personal code fills it in for you).',
     badCode: 'Wrong code.', leave: 'Leave', guide: 'Guide', cases: 'Test cases', team: 'Team', mine: 'My reports',
     tickets: 'Tickets', spec: 'Spec', target: 'Test at', pass: 'Pass', fail: 'Fail', blocked: 'Blocked', todo: 'Not run',
     tabWork: 'Current case', startTesting: 'Start testing', steps: 'Steps', expected: 'Expected', note: 'Note (optional)',
@@ -189,7 +240,8 @@ const STR = {
   },
   ko: {
     hub: 'QA 허브', enter: '입장하기', name: '이름', code: '접근 코드', adminCode: '관리자 코드', namePh: '홍길동',
-    codePh: '팀에 공유된 코드 또는 개인 코드', nameNote: '이름은 티켓의 제보자로 기록돼요. 개인 코드로 들어오면 그 코드의 이름이 쓰여요.',
+    codePh: '팀에 공유된 코드 또는 개인 코드', nameNote: '이름은 티켓의 제보자로 기록돼요. 개인 코드로 들어오면 비워 둬도 돼요.',
+    nameNeeded: '이름을 입력해 주세요 (개인 코드면 자동으로 채워져요).',
     badCode: '코드가 올바르지 않아요.', leave: '나가기', guide: '안내', cases: '테스트 케이스', team: '팀 현황', mine: '내 제보',
     tickets: '티켓', spec: '명세', target: '테스트 대상', pass: '통과', fail: '실패', blocked: '막힘', todo: '미진행',
     tabWork: '지금 할 케이스', startTesting: '테스트 시작', steps: '절차', expected: '기대 결과', note: '메모 (선택)',

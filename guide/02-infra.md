@@ -23,13 +23,16 @@ callback URL and `curl` it inside WSL.
 wrangler d1 create qa-hub-<name>                     # → database_id
 wrangler kv namespace create qa-hub-<name>-shots     # → id
 qa-hub infra config --d1 <database_id> --kv <id> [--origins https://OWNER.github.io] [--assets]
-qa-hub infra secrets                                 # access code, admin code, daemon token → .qa-hub/state/
+qa-hub infra secrets                                 # access code, admin code, daemon token → <state>/secrets.json
                                                      # (made before 0.1.10? add --rotate: older codes were short)
-wrangler d1 execute qa-hub-<name> --remote --file <harness>/worker/schema.sql --config .qa-hub/state/worker/wrangler.jsonc
+wrangler d1 execute qa-hub-<name> --remote --file <harness>/worker/schema.sql --config <state>/worker/wrangler.jsonc
 qa-hub hub build                                     # only with --assets (hub served by the Worker)
-wrangler deploy --config .qa-hub/state/worker/wrangler.jsonc
-wrangler secret bulk .qa-hub/state/worker/secrets.json --config .qa-hub/state/worker/wrangler.jsonc
+wrangler deploy --config <state>/worker/wrangler.jsonc
+wrangler secret bulk <state>/worker/secrets.json --config <state>/worker/wrangler.jsonc
 ```
+`<state>` is the instance's local state folder, outside the project so sub-sessions cannot read the secrets in it:
+`%LOCALAPPDATA%\qa-hub\<project>-<id>` on Windows, `~/Library/Application Support/qa-hub/…` on macOS,
+`~/.local/state/qa-hub/…` on Linux. `qa-hub status` prints it, and `qa-hub infra commands` prints the lines above with it filled in.
 Then set `hub.apiBase` in `qa-hub.config.json` to the printed `https://qa-hub-<name>.<subdomain>.workers.dev`.
 
 - `--assets` serves the hub from the Worker itself (one URL, no Pages repo). Without it, publish the hub with Pages (2.3).

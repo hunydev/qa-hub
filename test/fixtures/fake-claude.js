@@ -41,8 +41,12 @@ if (missing.length) finish(`runner did not pass ${missing.join(', ')}`, true);
 if (opt('--permission-mode') !== 'dontAsk' || !opt('--disallowedTools').split(',').includes('Bash')) {
   finish('runner must block Bash and use --permission-mode dontAsk', true);
 }
-if (!opt('--disallowedTools').split(',').some((r) => /^Read\(\.\/[^)]*state\/secrets\.json\)$/.test(r))) {
-  finish('runner must deny reading the instance secrets (Read(./.qa-hub/state/secrets.json))', true);
+if (!opt('--disallowedTools').split(',').some((r) => /^Read\(\/\/[^)]*\/secrets\.json\)$/.test(r))) {
+  finish('runner must deny reading the instance secrets by absolute path (Read(//…/secrets.json))', true);
+}
+const allow = opt('--allowedTools').split(',');
+if (allow.some((r) => ['Read', 'Grep', 'Glob'].includes(r)) || !allow.includes('Read(./**)')) {
+  finish('runner must limit Read/Grep/Glob to the project (Read(./**)); a bare "Read" reads the whole PC', true);
 }
 
 let message = '';

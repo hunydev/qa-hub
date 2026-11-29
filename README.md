@@ -28,7 +28,8 @@ There are three parts:
 Say you're testing a meeting-room booking app:
 
 1. **Set up**: you tell your agent "set up QA". It reads your code, writes the test steps and a short guide, and opens
-   the test site. **Your service's code is not changed.**
+   the test site. **Your service's code is not changed**: qa-hub only adds a `.qa-hub/` folder (and an issue template
+   if you use GitHub Issues).
 2. **Report**: a tester follows the steps on the test site and writes in the chat:
    > I booked room B for 14:00–15:00 but it shows 05:00–06:00. (screenshot attached)
 3. **Find the cause**: the QA agent asks back if it needs to, then reads the code and points at the cause:
@@ -37,7 +38,7 @@ Say you're testing a meeting-room booking app:
    in other words, it's added to QA-3 instead of becoming a new ticket.
 5. **Question**: when a tester asks something nobody decided ("How do I book a weekly meeting?"), the QA agent doesn't
    guess. It asks your agent, which decides or asks you. The answer is remembered, so the next tester gets it right away.
-6. **Re-check**: when you push the fix, the tester who reported it gets "Fixed — please check again". If it works,
+6. **Re-check**: when the fix lands (a commit that says `fixes QA-3`, or the issue closed), the tester who reported it gets "Fixed — please check again". If it works,
    the ticket is marked verified; if not, it's reopened.
 
 What's left for you: **logging in, approving what gets created, answering questions, fixing bugs.**
@@ -48,8 +49,10 @@ From where you sit, almost everything runs on your PC and there's one hub outsid
 
 <p align="center"><img src="docs/assets/architecture.svg" alt="qa-hub as you run it: you, your agent, the project folder, qa-hub serve and the QA agents on your PC; the QA hub and optional GitHub Issues outside" width="960"></p>
 
-- **Your PC** holds your agent, the QA agents (AI) and the project folder. All you keep running is `qa-hub serve`.
-  It opens one connection outward and receives messages over it, so you open no inbound ports.
+- **Your PC** holds your agent, the QA agents (AI) and the project folder. All you keep running is `qa-hub serve`
+  (`qa-hub serve --detach` runs it in the background). It opens one connection outward and receives messages over it,
+  so you open no inbound ports. Secrets and local state are kept in a folder outside the project, where the QA agents,
+  which read the project, cannot reach them.
 - **QA hub** (Cloudflare, free plan is fine): the test site testers open, and where chat, progress, tickets and
   screenshots are kept. Your agent creates it once. The test site can also live on GitHub Pages.
 - **GitHub Issues** (optional) only if you want tickets as issues.

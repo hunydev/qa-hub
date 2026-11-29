@@ -3,7 +3,7 @@ export function hubApi(inst) {
   const base = inst.config.hub?.apiBase;
   const token = inst.secrets.daemonToken;
   if (!base || base.includes('<')) throw new Error('hub.apiBase is not set in qa-hub.config.json');
-  if (!token) throw new Error('daemonToken missing in .qa-hub/state/secrets.json (run "qa-hub infra secrets")');
+  if (!token) throw new Error(`daemonToken missing in ${inst.state('secrets.json')} (run "qa-hub infra secrets")`);
   async function call(method, path, body) {
     const res = await fetch(base + path, {
       method,
