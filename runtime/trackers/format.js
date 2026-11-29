@@ -30,7 +30,7 @@ export function ticketBody(t, { lang, areaName, shotPrefix }) {
     `### ${h.reporter}\n\n${t.reporter}`,
     `### ${h.testCase}\n\n${t.caseId ?? h.none}`,
     `### ${h.area}\n\n${areaName ?? t.area}`,
-    `### ${h.severity}\n\n${h.sev[t.severity] ?? t.severity}`,
+    `### ${h.severity}\n\n${h.sev[t.severity] ?? (t.severity || h.none)}`,
     `### ${h.steps}\n\n${t.steps}`,
     `### ${h.expected}\n\n${t.expected}`,
     `### ${h.actual}\n\n${t.actual}`,

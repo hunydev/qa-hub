@@ -161,11 +161,29 @@ const handlers = {
   },
 };
 
-const server = new Server({ name: 'qa', version: '0.1.1' }, { capabilities: { tools: {} } });
+/** Clients do not always enforce inputSchema — check required fields and enums so the model can retry. */
+function invalidArgs(name, args) {
+  const schema = TOOLS.find((t) => t.name === name)?.inputSchema ?? {};
+  const problems = [];
+  for (const k of schema.required ?? []) {
+    const v = args[k];
+    if (v === undefined || v === null || (typeof v === 'string' && !v.trim())) problems.push(`"${k}" is required`);
+  }
+  for (const [k, p] of Object.entries(schema.properties ?? {})) {
+    if (p.enum && args[k] !== undefined && args[k] !== null && !p.enum.includes(args[k])) {
+      problems.push(`"${k}" must be one of ${p.enum.join(', ')}`);
+    }
+  }
+  return problems.length ? `Not done — fix the arguments and call ${name} again: ${problems.join('; ')}.` : null;
+}
+
+const server = new Server({ name: 'qa', version: '0.1.2' }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const h = handlers[req.params.name];
   if (!h) return fail(`unknown tool ${req.params.name}`);
+  const problem = invalidArgs(req.params.name, req.params.arguments ?? {});
+  if (problem) return fail(problem);
   try {
     return await h(req.params.arguments ?? {});
   } catch (err) {

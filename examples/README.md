@@ -16,7 +16,7 @@ The answer key is [`huddle-answers.md`](huddle-answers.md) — keep it outside t
    node <harness>/scripts/tester-sim.js --api <apiBase> --code <accessCode> --name Kim --client sim-kim-0001 "TC-04 ..."
    ```
 
-## What to expect (verified 2026-11-28)
+## What to expect (verified 2026-11-28; v0.1.2 on a real Cloudflare deploy with both runners 2026-11-29)
 
 | Try | Expected |
 |---|---|
