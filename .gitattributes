@@ -1,0 +1,8 @@
+# Line endings: LF in the repository and in checkouts (Windows .cmd shims keep CRLF).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
