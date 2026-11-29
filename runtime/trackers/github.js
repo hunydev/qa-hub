@@ -10,7 +10,11 @@ export function githubTracker(inst, api) {
   const repo = inst.config.tracker?.repo;
   if (!repo || repo.includes('<')) throw new Error('tracker.repo ("owner/name") is not set');
   const gh = (args, input) => run('gh', [...args, '--repo', repo], { input });
-  const num = (key) => String(key).replace(/^gh-|^#/, '');
+  const num = (key) => {
+    const n = String(key).trim().replace(/^gh-|^#/, '');
+    if (!/^\d{1,7}$/.test(n)) throw new Error(`not an issue key: ${key}`); // never a URL (another repo) or a flag
+    return n;
+  };
   const stateOf = (i) => {
     const labels = (i.labels ?? []).map((l) => l.name);
     if (labels.includes('qa:verified')) return 'verified';
@@ -46,13 +50,16 @@ export function githubTracker(inst, api) {
     },
     async get(key) {
       const i = JSON.parse(await gh(['issue', 'view', num(key), '--json', 'number,title,state,body,comments,labels,url']));
+      if (!(i.labels ?? []).some((l) => l.name === 'qa')) throw new Error(`#${i.number} is not a QA issue (no "qa" label)`);
       return { ...summary(i), body: i.body, comments: i.comments.slice(-8).map((c) => ({ author: c.author?.login, body: c.body, createdAt: c.createdAt })) };
     },
     async create(t) {
       const labels = ['qa', 'qa:agent', t.area, t.severity, ...(t.needsSpec ? ['needs-spec'] : [])].filter(Boolean);
       const url = (await gh(['issue', 'create', '--title', t.title, '--body-file', '-', '--label', labels.join(',')], t.body)).trim();
       const number = Number(url.split('/').pop());
-      return api.post('/api/tickets', { ...t, tracker: 'github', key: `gh-${number}`, number, url });
+      // the issue exists now: a failed hub mirror must not look like a failed create (the model would file it again)
+      return api.post('/api/tickets', { ...t, tracker: 'github', key: `gh-${number}`, number, url })
+        .catch(() => ({ key: `gh-${number}`, number, url, title: t.title, state: 'open', mirrored: false }));
     },
     async comment(key, author, body) {
       await gh(['issue', 'comment', num(key), '--body-file', '-'], body);

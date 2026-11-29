@@ -23,7 +23,9 @@ asked; old commits from before `serve` started are not.
 | `deploy` | deploys happen later or by hand | fixes are held (`qa-hub fixes` lists them) until you run `qa-hub deployed --note "build 42"` after the deploy |
 | `off` | you prefer the manual command below | nothing is watched |
 
-`reverify.interval` (default `"1m"`) is how often it looks. The repository is the project root (`.qa-hub/..`);
+`reverify.interval` (default `"1m"`) is how often it looks. `reverify.branch` (default: whatever is checked out)
+names the branch the test target is built from, so a `fixes QA-3` commit on a feature branch does not ask the tester
+too early. The repository is the project root (`.qa-hub/..`);
 commits must be in the local checkout (pull after merging on GitHub) — with the github tracker the issue state is used instead.
 
 ## Manual

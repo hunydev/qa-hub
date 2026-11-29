@@ -3,7 +3,9 @@
 //   builtin tracker  commits in the project repository that say "fixes QA-3" (also fix/fixed/close(s|d)/resolve(s|d))
 //   github tracker   qa issues closed as completed (e.g. by a merged PR with "Fixes #12"), via the gh CLI
 //
-// config.reverify = { on: 'merge' | 'deploy' | 'off', interval: '1m' }
+// config.reverify = { on: 'merge' | 'deploy' | 'off', interval: '1m', branch?: 'main' }
+//   branch  the commits to watch (default: whatever is checked out). Set it to the branch the test target is built
+//           from, so a "fixes QA-3" on a feature branch does not ask the tester before the fix is there.
 //   merge   the test target follows the code (dev server, auto-deployed staging): ask right away
 //   deploy  hold detected fixes until the developer's agent runs `qa-hub deployed`
 import { existsSync } from 'node:fs';
@@ -38,7 +40,10 @@ export function createFixWatch({ inst, api, tracker, reverify, setTicketState, e
 
   /** Open tickets only: something already fixed, verified or closed is not asked again. */
   async function isOpen(key) {
-    const t = await api.get(`/api/tickets/${encodeURIComponent(key)}`).catch(() => null);
+    const t = await api.get(`/api/tickets/${encodeURIComponent(key)}`).catch((e) => {
+      if (e.status === 404) return null; // no such ticket
+      throw e; // hub unreachable: retry later instead of skipping the fix
+    });
     return t?.key && ['open', 'reopened'].includes(t.state);
   }
 
@@ -55,7 +60,7 @@ export function createFixWatch({ inst, api, tracker, reverify, setTicketState, e
   async function fromCommits() {
     let head;
     try {
-      head = (await git(['rev-parse', 'HEAD'])).trim();
+      head = (await git(['rev-parse', '--verify', `${reverify().branch || 'HEAD'}^{commit}`])).trim();
     } catch {
       return; // not a git repository (yet) or no commits
     }
@@ -70,10 +75,11 @@ export function createFixWatch({ inst, api, tracker, reverify, setTicketState, e
     } catch {
       /* history rewritten: just move on */
     }
-    st.head = head;
+    // move the mark only after every fix was handled: if the hub is unreachable, the next tick tries the same range
     for (const c of parseLog(out)) {
       for (const key of fixKeys(`${c.subject}\n${c.body}`)) await found(key, `commit ${c.sha.slice(0, 7)} "${c.subject.slice(0, 80)}"`);
     }
+    st.head = head;
   }
 
   async function fromGithub() {

@@ -41,6 +41,9 @@ if (missing.length) finish(`runner did not pass ${missing.join(', ')}`, true);
 if (opt('--permission-mode') !== 'dontAsk' || !opt('--disallowedTools').split(',').includes('Bash')) {
   finish('runner must block Bash and use --permission-mode dontAsk', true);
 }
+if (!opt('--disallowedTools').split(',').some((r) => /^Read\(\.\/[^)]*state\/secrets\.json\)$/.test(r))) {
+  finish('runner must deny reading the instance secrets (Read(./.qa-hub/state/secrets.json))', true);
+}
 
 let message = '';
 for await (const c of process.stdin) message += c;

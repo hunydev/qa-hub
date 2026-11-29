@@ -38,6 +38,10 @@ Then set `hub.apiBase` in `qa-hub.config.json` to the printed `https://qa-hub-<n
 
 ## 2.3 Hub site on GitHub Pages (skip with --assets)
 
+`--repo` here is a **new, separate repository** for the hub site (for example `<owner>/<project>-qa-hub`), never the
+project repository: `hub pages` replaces that repo's `main` branch. It refuses an existing repo that it did not create
+unless you pass `--force`.
+
 ```bash
 qa-hub hub pages --repo OWNER/<service>-qa-hub     # creates the repo if needed (public by default), pushes, enables Pages
 ```

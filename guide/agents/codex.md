@@ -27,6 +27,10 @@
   `-c mcp_servers.qa.*`, and per-tool `approval_mode="approve"` (without it MCP calls are blocked in exec mode).
 - Instructions are sent as the first message of a new session (command lines are length-limited on Windows);
   `developer_instructions` carries a short reminder.
+- The read-only sandbox does not limit which files it can read. `serve` scrubs the instance's secret values from every
+  reply and ticket, but other secrets in the project folder (`.env` files and the like) are readable: keep them out of the
+  project folder, or use the Claude runner, which denies them.
+- A resumed session keeps the instructions it started with; spec changes reach new sessions (and every Claude turn).
 - Set a light configuration: `"effort": "low"` and, if available, a smaller `model`. The default (high reasoning) is slow and token-heavy.
 - The read-only sandbox blocks writes but **not reads outside the project** — keep secrets out of the project folder.
 - Windows: the sandbox may fail to start shell commands in some folders (e.g. under `AppData`); Codex then falls back to its built-in tools.

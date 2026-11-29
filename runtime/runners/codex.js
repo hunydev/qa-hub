@@ -8,7 +8,7 @@
 //   limited on Windows); developer_instructions only carries a short reminder
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { resolveCommand, run } from '../lib/util.js';
+import { resolveCommand, run, deadline } from '../lib/util.js';
 
 const toml = (v) => JSON.stringify(v); // a JSON string is a valid TOML basic string
 const tomlTable = (obj) => `{${Object.entries(obj).map(([k, v]) => `${k}=${toml(String(v))}`).join(', ')}}`;
@@ -79,7 +79,9 @@ export function codexRunner(opts) {
         });
         child.stderr.on('data', (d) => (stderr += d));
         child.on('error', reject);
+        const done = deadline(child, input.timeoutMs, 'codex', reject);
         child.on('close', (code) => {
+          done();
           if (code === 0 && !failed && threadId) resolve({ sessionId: threadId, text: text.trim(),
             usage: usage && { inputTokens: usage.input_tokens, cachedTokens: usage.cached_input_tokens, outputTokens: usage.output_tokens } });
           else reject(new Error(`codex exited ${code}: ${failed || stderr.slice(-500)}`));

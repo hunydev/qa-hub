@@ -115,6 +115,27 @@ test('a bug report with an image becomes a ticket with the image and the real re
   assert.ok(park.statuses.includes('filing_ticket'));
 });
 
+test('testers never see another tester\'s clientId or the agent analysis', async () => {
+  const status = (await get('/api/status', 'tester')).body;
+  assert.ok(status.testersOnline.length > 0);
+  assert.ok(status.testersOnline.every((x) => x.name && !('clientId' in x)), 'online list: names only');
+  const list = (await get('/api/tickets?me=sim-park-0001', 'tester')).body;
+  assert.ok(list.every((x) => !('clientId' in x)));
+  assert.equal(list.find((x) => x.key === 'QA-1').mine, true);
+  assert.equal((await get('/api/tickets?me=sim-other-0001', 'tester')).body.find((x) => x.key === 'QA-1').mine, false);
+  const seen = (await get('/api/tickets/QA-1', 'tester')).body;
+  assert.doesNotMatch(seen.body, /qa-hub client=|Agent analysis|에이전트 분석|formatTimeRange/);
+  assert.equal((await get('/api/tickets/QA-1')).body.clientId, 'sim-park-0001', 'the developer side still has it');
+});
+
+test('a sub-session cannot verify a ticket that is not waiting for a re-check, or someone else\'s', async () => {
+  const lee = tester('이테스터', 'sim-lee-0001');
+  await lee.ready;
+  assert.match(await lee.next('VERIFY QA-1 고쳐졌어요'), /not waiting for a re-check/);
+  assert.equal((await get('/api/tickets/QA-1')).body.state, 'open');
+  lee.close();
+});
+
 test('a tool call with missing arguments is refused and files nothing', async () => {
   const reply = await park.next('BADARGS');
   assert.match(reply, /"severity" is required/);
@@ -170,6 +191,10 @@ test('fix-ready asks the reporter to re-check; their answer verifies the ticket'
   const asked = park.next();
   await qa('ticket', 'QA-1', 'fix-ready', '--note', 'formatTimeRange uses KST');
   assert.equal(await asked, 'RECHECK QA-1');
+  const lee = tester('이테스터', 'sim-lee-0001');
+  await lee.ready;
+  assert.match(await lee.next('VERIFY QA-1 남의 티켓'), /Only a tester who reported QA-1/, 'fix-ready, but not their ticket');
+  lee.close();
   assert.match(await park.next('VERIFY QA-1 이제 14:00으로 보여요'), /QA-1 verified as fixed/);
   const t = (await get('/api/tickets/QA-1')).body;
   assert.equal(t.state, 'verified');

@@ -220,7 +220,7 @@ function renderTeam() {
 
 // ---------------- tickets ----------------
 const ticketLabel = (x) => (x.tracker === 'github' ? `#${x.number}` : x.key);
-const isMine = (x) => x.clientId === state.clientId || x.reporter === state.name;
+const isMine = (x) => x.mine || x.clientId === state.clientId || x.reporter === state.name; // the hub sends `mine`, never other testers' ids
 function ticketRow(x) {
   const st = t('state')[x.state] ?? x.state;
   const dot = x.needsSpec && !['closed', 'verified'].includes(x.state) ? 'spec' : x.state;
@@ -233,7 +233,7 @@ function ticketRow(x) {
   </li>`;
 }
 async function loadTickets() {
-  state.tickets = await call('/api/tickets');
+  state.tickets = await call(`/api/tickets?me=${encodeURIComponent(state.clientId)}`);
   const all = state.tickets;
   const my = all.filter(isMine);
   $('#all-tickets').innerHTML = all.length ? all.map(ticketRow).join('') : `<li class="empty">${t('noTickets')}</li>`;
@@ -284,17 +284,29 @@ function setPresence(s) {
   $('#presence').textContent = t(s === true ? 'online' : s === false ? 'offline' : s);
   $('#presence-dot').className = `dot ${s === true ? 'on' : 'off'}`;
 }
-const setAgentStatus = (s) => ($('#agent-status').textContent = s ? t('status')[s] ?? '' : '');
+// a status that nothing follows for a while turns into "still working" instead of looking stuck
+let statusTimer;
+function setAgentStatus(s) {
+  clearTimeout(statusTimer);
+  $('#agent-status').textContent = s ? t('status')[s] ?? '' : '';
+  if (s && !['idle', 'waiting_supervisor', 'slow'].includes(s)) statusTimer = setTimeout(() => setAgentStatus('slow'), 150000);
+}
 
+let welcomed = false;
 function connect() {
   setPresence('connecting');
   state.relay = connectRelay(
     { code: state.code, name: state.name, clientId: state.clientId },
     (m) => {
       if (m.type === 'welcome' || m.type === 'presence') setPresence(m.daemonOnline);
+      if (m.type === 'welcome') {
+        // after a reconnect (phone asleep, tab in the background) catch up on what arrived meanwhile
+        if (welcomed) Promise.all([loadHistory(), loadTickets()]).then(() => setAgentStatus(null)).catch(() => {});
+        welcomed = true;
+      }
       else if (m.type === 'reply') {
         setAgentStatus(null);
-        addMessage(m.system ? 'system' : 'agent', ['queued', 'budget'].includes(m.code) ? t(m.code) : m.text);
+        addMessage(m.system ? 'system' : 'agent', ['queued', 'budget', 'rate'].includes(m.code) ? t(m.code) : m.text);
         loadTickets().catch(() => {});
       } else if (m.type === 'echo') addMessage('tester', m.text, m.shots);
       else if (m.type === 'status') setAgentStatus(m.state);

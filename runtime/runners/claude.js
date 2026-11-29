@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
-import { resolveCommand, run } from '../lib/util.js';
+import { resolveCommand, run, deadline } from '../lib/util.js';
 
 const BLOCKED = ['Bash', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Task', 'Agent', 'Skill'];
 
@@ -28,7 +28,9 @@ export function claudeRunner(opts) {
     /**
      * @param {{cwd:string, sessionId?:string, systemPromptFile:string, message:string, images:string[],
      *          mcp:{configFile:string, server:string, command:string, args:string[], env:object, tools:string[]},
-     *          onTool?:(name:string)=>void, env?:object}} input
+     *          onTool?:(name:string)=>void, env?:object, timeoutMs?:number, deny?:string[]}} input
+     * deny: paths (relative to cwd, gitignore style) the sub-session must not read — Read deny rules, which Claude
+     * Code also applies to Grep and Glob
      */
     async run(input) {
       await writeFile(
@@ -47,7 +49,7 @@ export function claudeRunner(opts) {
         '--append-system-prompt-file', input.systemPromptFile,
         '--mcp-config', input.mcp.configFile, '--strict-mcp-config',
         '--allowedTools', allowed.join(','),
-        '--disallowedTools', BLOCKED.join(','),
+        '--disallowedTools', [...BLOCKED, ...(input.deny ?? []).map((p) => `Read(${p})`)].join(','),
         '--permission-mode', 'dontAsk',
         ...(opts.model ? ['--model', opts.model] : []),
         ...(input.images.length ? ['--add-dir', ...new Set(input.images.map((p) => p.replace(/[\\/][^\\/]+$/, '')))] : []),
@@ -79,7 +81,9 @@ export function claudeRunner(opts) {
         });
         child.stderr.on('data', (d) => (stderr += d));
         child.on('error', reject);
+        const done = deadline(child, input.timeoutMs, 'claude', reject);
         child.on('close', (code) => {
+          done();
           if (final && !final.is_error) {
             const u = final.usage ?? {};
             resolve({ sessionId: final.session_id ?? sessionId, text: String(final.result ?? '').trim(), costUsd: final.total_cost_usd,
