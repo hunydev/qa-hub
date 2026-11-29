@@ -85,6 +85,7 @@ export async function startStack(o = {}) {
   cfg.tracker = { type: 'builtin' };
   cfg.subsession = o.subsession ?? { runner: 'claude', command: FAKE_CLAUDE, maxConcurrent: 2 };
   cfg.local = { controlPort: port + 1 };
+  cfg.reverify = { on: 'merge', interval: '2s' }; // the fix watch reacts quickly in tests
   writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
 
   await qa('infra', 'config', '--d1', '00000000-0000-4000-8000-000000000000', '--kv', '0'.repeat(32), '--assets');

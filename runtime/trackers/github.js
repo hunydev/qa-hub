@@ -14,8 +14,8 @@ export function githubTracker(inst, api) {
   const stateOf = (i) => {
     const labels = (i.labels ?? []).map((l) => l.name);
     if (labels.includes('qa:verified')) return 'verified';
+    if (labels.includes('qa:fix-ready')) return 'fix-ready'; // may be closed by the fixing PR, still waiting for the tester
     if (i.state === 'CLOSED') return 'closed';
-    if (labels.includes('qa:fix-ready')) return 'fix-ready';
     return 'open';
   };
   const summary = (i) => ({ key: `gh-${i.number}`, number: i.number, title: i.title, url: i.url, state: stateOf(i) });
@@ -69,6 +69,14 @@ export function githubTracker(inst, api) {
       if (state === 'reopened' || state === 'open') await gh(['issue', 'reopen', n]).catch(() => {});
       await mirror(key);
       await api.patch(`/api/tickets/${key}`, { state }).catch(() => {});
+    },
+    /** qa issues closed since `iso` (for the fix watch): [{key, number, title, stateReason, closedAt}] */
+    async closedSince(iso) {
+      const list = JSON.parse(await gh(['issue', 'list', '--label', 'qa', '--state', 'closed', '--limit', '50',
+        '--search', `closed:>=${iso.slice(0, 19)}Z`, '--json', 'number,title,stateReason,closedAt,labels']));
+      return list
+        .filter((i) => !(i.labels ?? []).some((l) => ['qa:verified', 'qa:fix-ready'].includes(l.name)))
+        .map((i) => ({ key: `gh-${i.number}`, number: i.number, title: i.title, stateReason: i.stateReason, closedAt: i.closedAt }));
     },
     /** Labels + issue template in the project repo */
     async setup({ dryRun } = {}) {

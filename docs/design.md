@@ -29,7 +29,7 @@
 | D3 | 질문 흐름 | 비동기. 서브 세션은 질문을 남기고 차례를 끝낸다. 답이 오면 다시 불려 마무리한다 |
 | D4 | 티켓 저장소 | GitHub Issues 또는 **허브 자체 티켓 보드**(D1) + 내보내기(CSV/Markdown). 외부 트래커는 나중에 어댑터로 |
 | D5 | 관찰 | 에이전트에게 묻기(요약·판단) + 허브의 **개발자 화면**(한눈에 보기) |
-| D6 | 재검증 순환 | v0.1은 "확인 요청" 상태와 수동 처리만, v0.2에서 자동화 |
+| D6 | 재검증 순환 | 수정이 감지되면(builtin: 커밋 `fixes QA-3`, github: qa 이슈가 completed로 닫힘) 제보자에게 재확인을 요청한다. `reverify.on`: `merge`(바로) · `deploy`(`qa-hub deployed`까지 보류) · `off`(수동 `ticket … fix-ready`) |
 | D7 | 계정 | 운영자 본인의 로그인(구독 또는 API 키)으로 동작한다. 하네스는 로그인을 제공하지 않는다. 플랜 약관 확인을 안내한다 |
 | D8 | 사이트 | 허브 앱은 서비스와 무관한 범용 정적 앱이다. 서비스 내용은 Worker API에서 받는다. 기본 호스팅은 GitHub Pages |
 | D9 | 화면 전달 | 탭 공유·캡처(`getDisplayMedia`)는 쓰지 않는다. 테스터가 직접 찍은 스크린샷을 채팅에 **붙여넣기·📎 첨부·끌어다 놓기**로 보낸다 |
@@ -271,7 +271,7 @@ open ──▶ fix-ready(확인 요청) ──▶ verified ──▶ closed
   │            └──▶ reopened ──▶ open
   └──(needs-spec 라벨: 결정 대기, 결정되면 open 또는 closed)
 ```
-v0.1: `fix-ready`는 감독이 수동으로 지정하고 (`qa-hub ticket <id> fix-ready`), 테스터 화면에 "재확인 요청"을 띄운다. 재확인 결과는 서브 세션이 받아 `verified` 또는 `reopened`로 바꾼다.
+`fix-ready`는 수정이 감지되면 자동으로(커밋 `fixes QA-3`, GitHub 이슈가 completed로 닫힘; `reverify.on: deploy`면 `qa-hub deployed` 때), 또는 감독이 `qa-hub ticket <id> fix-ready`로 지정한다. 테스터 화면에 "재확인 요청"을 띄우고, 재확인 결과는 서브 세션이 받아 `verified` 또는 `reopened`로 바꾼다.
 
 ### 8.2 트래커 어댑터
 
@@ -395,6 +395,7 @@ interface Tracker {
 | `qa-hub status` | 감독 | 진행률·티켓·테스터 요약, 오늘 서브 세션 사용량 (개발자에게 보고용) |
 | `qa-hub usage [--days 7]` | 감독 | 날짜별·테스터별 턴 수, 실패, 비용(Claude)·토큰(Codex), 응답 시간 중앙값·p90 |
 | `qa-hub ticket <id> fix-ready|close …` | 감독 | 티켓 상태 변경, 재확인 요청 |
+| `qa-hub fixes` / `deployed [--note]` | 감독 | 배포 대기 중인 수정 보기 / 배포됐으니 재확인 요청 |
 | `qa-hub report` | 감독 | 종료 리포트 `qa-report.md` |
 
 감독용 MCP 서버(`qa-hub mcp supervisor`)는 같은 기능을 도구로 노출한다: `qa_status`, `qa_list_questions`, `qa_answer`, `qa_wait_for_event`, `qa_ticket_state`.

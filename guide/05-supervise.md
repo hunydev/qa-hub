@@ -28,6 +28,8 @@ qa-hub answer <id> --decision bug|intended|undecided --note "why, for the sub-se
 - Every answer is appended to `.qa-hub/knowledge/decisions.md`. Before a sub-session's next question reaches you,
   `ask_supervisor` checks it against past decisions and hands the matching ones back instead — so write the note
   as a rule ("weekend bookings: allowed for now, decision pending"), not only as a reply to one tester.
+- `FIX DETECTED <key>` means a commit or closed issue fixed a ticket and the reporter is being asked to re-check
+  (or, with `reverify.on: "deploy"`, that you should run `qa-hub deployed` once it is on the test target) — see 07.
 - When a decision settles a spec gap, move it into the spec and publish:
   `qa-hub knowledge promote <id> --to spec --text "the rule as it should read"` then `qa-hub publish`
   (`--to faq` / `--to known-issues` for answers that are not rules). `qa-hub knowledge decisions` lists the ids.

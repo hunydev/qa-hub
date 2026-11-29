@@ -6,9 +6,10 @@
 // Needs a platform where wrangler's local runtime works (Linux, macOS, Windows x64 — on Windows ARM64 use WSL).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HARNESS, parseArgs } from '../runtime/lib/util.js';
+import { HARNESS, parseArgs, sleep } from '../runtime/lib/util.js';
 import { startStack, until } from './lib/stack.js';
 
 const a = parseArgs(process.argv.slice(2));
@@ -252,4 +253,52 @@ test('chat history, status report and doctor', async () => {
   assert.match(doctor, /All good/);
   assert.match(doctor, new RegExp(`\\(v${VERSION.replace(/\./g, '\\.')}\\)`));
   park.close();
+});
+
+// ---------------- fix → re-verify without a manual step ----------------
+
+const git = (...args) => execFileSync('git', ['-c', 'user.name=qa', '-c', 'user.email=qa@example.invalid', ...args], { cwd: s.root, stdio: 'pipe' });
+const commit = (msg) => {
+  writeFileSync(join(s.root, 'fix-log.txt'), `${msg}\n`, { flag: 'a' });
+  git('add', '-A');
+  git('commit', '-q', '-m', msg);
+};
+
+test('a commit that says "fixes QA-n" asks the reporter to re-check (reverify.on = merge)', async () => {
+  git('init', '-q');
+  commit('base');
+  await sleep(5000); // the watch takes the current HEAD as its starting point
+  const lee = tester('이테스터', 'sim-lee-0001');
+  await lee.ready;
+  const key = (await lee.next('BUG 제목 없이 예약이 돼요')).match(/QA-\d+/)[0];
+  const asked = lee.next(undefined, [], 30000);
+  commit(`Require a booking title (fixes ${key})`);
+  assert.equal(await asked, `RECHECK ${key}`);
+  const t = (await get(`/api/tickets/${key}`)).body;
+  assert.equal(t.state, 'fix-ready');
+  assert.ok(t.comments.some((c) => /Fix detected by qa-hub: commit [0-9a-f]{7}/.test(c.body)));
+  lee.close();
+});
+
+test('reverify.on = deploy holds the fix until "qa-hub deployed"', async () => {
+  const cfgFile = join(dir, 'qa-hub.config.json');
+  const original = readFileSync(cfgFile, 'utf8');
+  const cfg = JSON.parse(original);
+  cfg.reverify = { on: 'deploy', interval: '2s' };
+  writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
+  try {
+    const oh = tester('오테스터', 'sim-oh-0001');
+    await oh.ready;
+    const key = (await oh.next('BUG 참석 인원 0명으로 예약이 돼요')).match(/QA-\d+/)[0];
+    commit(`Validate attendees, closes ${key}`);
+    await until('the held fix', async () => (await qa('fixes')).includes(key), 20000);
+    assert.equal(oh.replies.length, 1, 'not asked before the deploy');
+    const asked = oh.next(undefined, [], 30000);
+    assert.match(await qa('deployed', '--note', 'build 7'), new RegExp(`asked to re-check: ${key}`));
+    assert.equal(await asked, `RECHECK ${key}`);
+    assert.match(await qa('fixes'), /no held fixes/);
+    oh.close();
+  } finally {
+    writeFileSync(cfgFile, original);
+  }
 });
