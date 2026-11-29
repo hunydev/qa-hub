@@ -6,156 +6,34 @@
 // Needs a platform where wrangler's local runtime works (Linux, macOS, Windows x64 — on Windows ARM64 use WSL).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
-import { HARNESS, parseArgs, run, sleep } from '../runtime/lib/util.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { HARNESS, parseArgs } from '../runtime/lib/util.js';
+import { startStack } from './lib/stack.js';
 
 const a = parseArgs(process.argv.slice(2));
-const WRANGLER = a.wrangler ?? process.env.WRANGLER ?? 'npx -y wrangler@4';
-const PORT = Number(a.port ?? 8799);
-const API = `http://127.0.0.1:${PORT}`;
 const VERSION = JSON.parse(readFileSync(join(HARNESS, 'package.json'), 'utf8')).version;
-const CLI = join(HARNESS, 'runtime', 'cli.js');
-const FAKE = join(HARNESS, 'test', 'fixtures', process.platform === 'win32' ? 'fake-claude.cmd' : 'fake-claude.js');
-
-const work = mkdtempSync(join(tmpdir(), 'qa-hub-e2e-'));
-const root = join(work, 'huddle');
-const dir = join(root, '.qa-hub');
-const workerDir = join(dir, 'state', 'worker');
-const persist = join(work, 'wrangler-state');
-const procs = [];
-const logs = { wrangler: '', serve: '' };
+let s;
+let API;
+let dir;
 let secrets;
-
-const qa = (...args) => run(process.execPath, [CLI, ...args], { cwd: root });
-// detached: own process group, so the whole tree (wrangler → workerd) can be stopped at the end
-const DETACH = process.platform !== 'win32';
-const wrangler = (args) =>
-  spawn(`${WRANGLER} ${args}`, { cwd: workerDir, shell: true, detached: DETACH, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
-
-async function stopTree(p) {
-  if (p.exitCode !== null || p.signalCode !== null) return;
-  if (process.platform === 'win32') spawn('taskkill', ['/PID', String(p.pid), '/T', '/F']);
-  else {
-    const kill = (sig) => {
-      try {
-        process.kill(-p.pid, sig);
-      } catch {
-        /* already gone */
-      }
-    };
-    kill('SIGTERM');
-    await Promise.race([new Promise((r) => p.once('exit', r)), sleep(3000)]);
-    kill('SIGKILL');
-  }
-  p.stdout?.destroy();
-  p.stderr?.destroy();
-  p.unref();
-}
-
-function startProc(name, child) {
-  procs.push(child);
-  child.stdout.on('data', (d) => (logs[name] += d));
-  child.stderr.on('data', (d) => (logs[name] += d));
-  return child;
-}
-async function until(what, fn, ms = 60000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    try {
-      const v = await fn();
-      if (v) return v;
-    } catch {
-      /* not yet */
-    }
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-    await sleep(300);
-  }
-}
-const as = (role) => (role === 'daemon' ? { authorization: `Bearer ${secrets.daemonToken}` } : role === 'tester' ? { 'x-access-code': secrets.accessCode } : {});
-const get = async (path, role = 'daemon') => {
-  const r = await fetch(API + path, { headers: as(role) });
-  return { status: r.status, body: await r.json().catch(() => null) };
-};
-
-/** A tester connected to the relay. */
-function tester(name, clientId) {
-  const ws = new WebSocket(`${API.replace('http', 'ws')}/ws`);
-  const replies = [];
-  const statuses = [];
-  let wake = () => {};
-  const ready = new Promise((resolve, reject) => {
-    ws.onmessage = (ev) => {
-      if (ev.data === 'pong') return;
-      const m = JSON.parse(ev.data);
-      if (m.type === 'welcome') resolve(m);
-      if (m.type === 'reply') replies.push(m), wake();
-      if (m.type === 'status') statuses.push(m.state);
-    };
-    ws.onclose = (ev) => reject(new Error(`closed ${ev.code}`));
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', code: secrets.accessCode, name, clientId }));
-  });
-  return {
-    ready,
-    statuses,
-    /** Wait for the next reply (optionally after sending a message). */
-    async next(text, shots = [], ms = 60000) {
-      const seen = replies.length;
-      if (text !== undefined) ws.send(JSON.stringify({ type: 'chat', text, shots }));
-      await until(`${name}'s reply`, () => replies.length > seen, ms);
-      const r = replies[seen];
-      assert.ok(!r.system, `system reply (turn failed): ${r.text}\n--- serve log ---\n${logs.serve.slice(-3000)}`);
-      return r.text;
-    },
-    close: () => ws.close(),
-  };
-}
+const qa = (...args) => s.qa(...args);
+const as = (role) => s.as(role);
+const get = (path, role) => s.get(path, role);
+const tester = (name, clientId) => s.tester(name, clientId);
+const upload = (body, type, role) => s.upload(body, type, role);
 
 // a tiny valid PNG (1×1)
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-const upload = async (body, type, role = 'tester') =>
-  fetch(`${API}/api/shots`, { method: 'POST', headers: { ...as(role), 'content-type': type }, body });
 
 before(async () => {
-  cpSync(join(HARNESS, 'examples', 'huddle'), root, { recursive: true, filter: (s) => !s.includes(`${sep}.qa-hub${sep}state`) });
-  if (process.platform !== 'win32') chmodSync(FAKE, 0o755);
-  const cfgFile = join(dir, 'qa-hub.config.json');
-  const cfg = JSON.parse(readFileSync(cfgFile, 'utf8'));
-  cfg.hub.apiBase = API;
-  cfg.tracker = { type: 'builtin' };
-  cfg.subsession = { runner: 'claude', command: FAKE, maxConcurrent: 2 };
-  cfg.local = { controlPort: PORT + 1 };
-  writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
-
-  await qa('infra', 'config', '--d1', '00000000-0000-4000-8000-000000000000', '--kv', '0'.repeat(32), '--assets');
-  await qa('infra', 'secrets');
-  await qa('hub', 'build');
-  secrets = JSON.parse(readFileSync(join(dir, 'state', 'secrets.json'), 'utf8'));
-  const bulk = JSON.parse(readFileSync(join(workerDir, 'secrets.json'), 'utf8'));
-  writeFileSync(join(workerDir, '.dev.vars'), Object.entries(bulk).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join('\n'));
-
-  const schema = join(HARNESS, 'worker', 'schema.sql');
-  const d1 = startProc('wrangler', wrangler(`d1 execute qa-hub-huddle --local --file "${schema}" --config wrangler.jsonc --persist-to "${persist}"`));
-  const code = await new Promise((r) => d1.on('close', r));
-  assert.equal(code, 0, `d1 execute failed:\n${logs.wrangler}`);
-
-  startProc('wrangler', wrangler(`dev --config wrangler.jsonc --ip 127.0.0.1 --port ${PORT} --persist-to "${persist}"`));
-  await until('wrangler dev', async () => (await fetch(`${API}/api/health`)).ok, 180000).catch((e) => {
-    throw new Error(`${e.message}\n${logs.wrangler.slice(-3000)}`);
-  });
-  await qa('publish');
-  startProc('serve', spawn(process.execPath, [CLI, 'serve'], { cwd: root, detached: DETACH }));
-  await until('serve to reach the relay', () => logs.serve.includes('relay connected'), 30000).catch((e) => {
-    throw new Error(`${e.message}\n${logs.serve}`);
-  });
+  s = await startStack({ port: a.port, wrangler: a.wrangler });
+  ({ api: API, dir, secrets } = s);
 });
 
 after(async () => {
-  await Promise.all(procs.map(stopTree));
-  if (a.keep) console.log(`kept ${work}`);
-  else rmSync(work, { recursive: true, force: true, maxRetries: 5 });
+  await s?.stop({ keep: a.keep });
+  if (a.keep && s) console.log(`kept ${s.work}`);
 });
 
 // ---------------- Worker ----------------
@@ -307,6 +185,26 @@ test('marking a ticket fixed on the developer page asks the reporter to re-check
   assert.equal(await asked, 'RECHECK QA-2');
   assert.equal((await get('/api/tickets/QA-2')).body.state, 'fix-ready');
   choi.close();
+});
+
+test('a message sent while the runtime is offline is answered when it comes back', async () => {
+  await s.stopServe();
+  const kim = tester('김테스터', 'sim-kim-0001');
+  await kim.ready;
+  const queued = await kim.next('FAQ 예약이 다 없어졌어요', [], 30000, { allowSystem: true });
+  assert.equal(queued.system, true);
+  assert.equal(queued.code, 'queued');
+  const answered = kim.next(undefined, [], 90000);
+  await s.startServe();
+  assert.equal(await answered, 'FAQ faq');
+  kim.close();
+});
+
+test('every sub-session turn is logged with its time and tools', () => {
+  const turns = readFileSync(join(dir, 'state', 'turns.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.ok(turns.length >= 8, `${turns.length} turns`);
+  assert.ok(turns.every((x) => x.clientId && Number.isFinite(x.ms) && Array.isArray(x.tools)));
+  assert.ok(turns.some((x) => x.clientId === 'sim-park-0001' && x.tools.includes('create_ticket')));
 });
 
 test('chat history, status report and doctor', async () => {

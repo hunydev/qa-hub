@@ -132,3 +132,18 @@ describe('decisions and promote', () => {
     assert.deepEqual(entries.map((e) => [e.id, e.question, e.decision, e.decidedBy]), [['q-a', 'A?', 'bug', 'agent'], ['q-b', 'B?', 'intended', 'human']]);
   });
 });
+
+describe('ranking tickets (search_tickets on the builtin tracker)', () => {
+  test('a reworded report finds its ticket by words, not by one substring', async () => {
+    const tickets = [
+      { key: 'QA-1', text: "[QA] 연달아 붙은 예약(10:00–11:00 다음 11:00–12:00)이 '이미 예약된 시간'으로 막힘\n회의실 A에서 끝 시각과 시작 시각이 같으면 거부됨" },
+      { key: 'QA-2', text: '[QA] 예약 시간이 9시간 앞당겨져 표시됨 (14:00→05:00)\n오늘의 예약 현황' },
+      { key: 'QA-3', text: '[QA] 회의 제목을 비워도 예약이 생성됨' },
+    ];
+    const [top] = await kb.rankDocs('회의실 B 9시~10시 다음 10시~11시 예약이 막혀요 이미 예약된 시간', tickets);
+    assert.equal(top.doc.key, 'QA-1');
+    const [title] = await kb.rankDocs('제목 없이 예약', tickets);
+    assert.equal(title.doc.key, 'QA-3');
+    assert.deepEqual(await kb.rankDocs('   ', tickets), []);
+  });
+});

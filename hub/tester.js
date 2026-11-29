@@ -275,7 +275,7 @@ async function loadHistory() {
   const list = await call(`/api/messages?clientId=${state.clientId}`);
   $('#messages').innerHTML = '';
   if (!list.length) addMessage('agent', t('hello', state.name, state.hub?.service?.name ?? ''));
-  for (const m of list) addMessage(m.role, m.text, m.shots);
+  for (const m of list) addMessage(m.role, m.role === 'system' && /^The QA agent is offline/.test(m.text) ? t('queued') : m.text, m.shots);
 }
 
 function setPresence(s) {
@@ -292,7 +292,7 @@ function connect() {
       if (m.type === 'welcome' || m.type === 'presence') setPresence(m.daemonOnline);
       else if (m.type === 'reply') {
         setAgentStatus(null);
-        addMessage(m.system ? 'system' : 'agent', m.text);
+        addMessage(m.system ? 'system' : 'agent', m.code === 'queued' ? t('queued') : m.text);
         loadTickets().catch(() => {});
       } else if (m.type === 'echo') addMessage('tester', m.text, m.shots);
       else if (m.type === 'status') setAgentStatus(m.state);

@@ -6,7 +6,8 @@
 //   daemon : the developer PC's local runtime (one at a time). hello{role:'daemon', token}
 //
 //   tester → : chat{text,shots[]}
-//   → tester : welcome{daemonOnline} presence{daemonOnline} reply{text,system?} status{state} echo{text,shots} changed{what}
+//   → tester : welcome{daemonOnline} presence{daemonOnline} reply{text,system?,code?} status{state} echo{text,shots} changed{what}
+//   (chat sent while the daemon is offline is queued in storage and delivered when it says hello again)
 //   daemon → : reply{clientId,name,text,system?} status{clientId,state}
 //   → daemon : welcome{testers[]} chat{clientId,name,text,shots[]} question_answered{id} ticket_state{key,state,note}
 //   → admin  : welcome{daemonOnline,testers[]} presence{…} live{clientId,name,role,text,shots} status{clientId,state} changed{what}
@@ -128,6 +129,11 @@ export class Relay extends DurableObject {
       for (const old of this.sockets((a) => a.role === 'daemon')) old.close(4000, 'replaced');
       ws.serializeAttachment({ role: 'daemon' });
       this.send(ws, { type: 'welcome', testers: this.testersOnline() });
+      const queue = (await this.ctx.storage.get('pending')) ?? [];
+      if (queue.length) {
+        for (const m of queue) this.send(ws, m);
+        await this.ctx.storage.delete('pending');
+      }
       this.broadcastPresence();
       return;
     }
@@ -168,14 +174,19 @@ export class Relay extends DurableObject {
     }
     this.toAdmins({ type: 'live', clientId: att.clientId, name: att.name, role: 'tester', text, shots });
 
+    const chat = { type: 'chat', clientId: att.clientId, name: att.name, text, shots };
     const daemon = this.daemon();
     if (!daemon) {
-      const reply = 'The QA agent is offline right now. Your message has been saved.';
+      // the developer's runtime is offline (PC asleep, restarting): keep the message and hand it over on reconnect
+      const queue = (await this.ctx.storage.get('pending')) ?? [];
+      queue.push({ ...chat, queuedAt: now() });
+      await this.ctx.storage.put('pending', queue.slice(-500));
+      const reply = 'The QA agent is offline right now. Your message is saved and will be answered when it is back.';
       await this.log(att.clientId, att.name, 'system', reply, []);
-      this.toTester(att.clientId, { type: 'reply', text: reply, system: true });
+      this.toTester(att.clientId, { type: 'reply', text: reply, system: true, code: 'queued' });
       return;
     }
-    this.send(daemon, { type: 'chat', clientId: att.clientId, name: att.name, text, shots });
+    this.send(daemon, chat);
   }
 
   async fromDaemon(msg) {

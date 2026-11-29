@@ -54,6 +54,7 @@ export function codexRunner(opts) {
         let threadId = input.sessionId;
         let text = '';
         let failed = '';
+        let usage = null;
         child.stdout.on('data', (chunk) => {
           buf += chunk;
           let nl;
@@ -72,13 +73,15 @@ export function codexRunner(opts) {
             else if (ev.type === 'item.started' && it.type === 'mcp_tool_call') input.onTool?.(it.tool);
             else if (ev.type === 'item.started' && it.type === 'command_execution') input.onTool?.('Read');
             else if (ev.type === 'item.completed' && it.type === 'agent_message') text = it.text;
+            else if (ev.type === 'turn.completed' && ev.usage) usage = ev.usage;
             else if (ev.type === 'turn.failed' || ev.type === 'error') failed = JSON.stringify(ev).slice(0, 500);
           }
         });
         child.stderr.on('data', (d) => (stderr += d));
         child.on('error', reject);
         child.on('close', (code) => {
-          if (code === 0 && !failed && threadId) resolve({ sessionId: threadId, text: text.trim() });
+          if (code === 0 && !failed && threadId) resolve({ sessionId: threadId, text: text.trim(),
+            usage: usage && { inputTokens: usage.input_tokens, cachedTokens: usage.cached_input_tokens, outputTokens: usage.output_tokens } });
           else reject(new Error(`codex exited ${code}: ${failed || stderr.slice(-500)}`));
         });
         child.stdin.end(message);
