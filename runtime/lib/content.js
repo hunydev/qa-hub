@@ -19,6 +19,7 @@ export async function loadContent(inst) {
   return {
     language: inst.config.language ?? 'en',
     timezone: getTimeZone(),
+    theme: inst.config.hub?.theme ?? {},
     service: inst.config.service ?? {},
     target: inst.config.target ?? {},
     areas: inst.config.areas ?? [],

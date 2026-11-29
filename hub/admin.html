@@ -12,54 +12,39 @@
       <h1>QA hub · developer</h1>
       <form id="gate-form">
         <label><span data-i18n="adminCode"></span><input id="gate-code" required type="password" autocomplete="off" /></label>
-        <button type="submit" data-i18n="enter"></button>
+        <button type="submit" class="primary" data-i18n="enter"></button>
         <p id="gate-error" class="error"></p>
       </form>
     </div>
   </section>
 
   <div id="app" class="hidden">
-    <header class="topbar">
-      <div class="brand"><strong id="title">QA hub</strong><span class="chip">developer</span></div>
-      <nav>
-        <a href="#questions" class="js-l" data-l="questions"></a>
-        <a href="#tickets" class="js-l" data-l="tickets"></a>
-        <a href="#testers" class="js-l" data-l="testers"></a>
-        <a href="#progress" class="js-l" data-l="progress"></a>
-      </nav>
-      <div class="me"><span id="runtime" class="presence off"></span> <button id="leave" class="link" data-i18n="leave"></button></div>
+    <header class="top">
+      <span class="title" id="title">QA hub</span><span id="version" class="key"></span>
+      <span id="summary" class="summary"></span>
+      <span class="spacer"></span>
+      <span class="meter"><span id="runtime-dot" class="dot off"></span><span id="runtime"></span></span>
+      <button id="leave" class="plain" data-i18n="leave"></button>
     </header>
 
-    <main class="admin">
-      <section class="tiles" id="tiles"></section>
+    <div class="admin-shell">
+      <section class="admin-list">
+        <div class="section-head"><span class="js-l" data-l="needsYou"></span><span class="count" id="needs-count"></span></div>
+        <ul id="needs" class="list"></ul>
 
-      <section id="questions" class="card">
-        <h2 class="js-l" data-l="questions"></h2>
-        <p class="muted js-l" data-l="questionsHelp"></p>
-        <div id="question-list"></div>
+        <div class="section-head"><span class="js-l" data-l="tickets"></span><span class="count" id="ticket-count"></span></div>
+        <div class="filters" id="filters"></div>
+        <ul id="tickets" class="list"></ul>
+
+        <div class="section-head"><span class="js-l" data-l="testers"></span><span class="count" id="tester-count"></span></div>
+        <ul id="testers" class="list"></ul>
+
+        <div class="section-head"><span class="js-l" data-l="progress"></span></div>
+        <div class="table-wrap" style="padding: 0 14px 20px"><table id="progress" class="matrix"></table></div>
       </section>
 
-      <section id="tickets" class="card">
-        <h2 class="js-l" data-l="tickets"></h2>
-        <div class="table-wrap"><table id="ticket-table"></table></div>
-      </section>
-
-      <div class="split">
-        <section id="testers" class="card">
-          <h2 class="js-l" data-l="testers"></h2>
-          <ul id="tester-list" class="testers"></ul>
-        </section>
-        <section class="card">
-          <h2><span class="js-l" data-l="conversation"></span> <small id="conv-name" class="muted"></small></h2>
-          <div id="conversation" class="messages conv"></div>
-        </section>
-      </div>
-
-      <section id="progress" class="card">
-        <h2 class="js-l" data-l="progress"></h2>
-        <div class="table-wrap"><table id="progress-table"></table></div>
-      </section>
-    </main>
+      <section class="detail" id="detail"></section>
+    </div>
   </div>
 
   <script src="config.js"></script>

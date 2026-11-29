@@ -1,29 +1,45 @@
-import { $, store, esc, md, api, connectRelay, t, setLang, applyI18n, API, fmtTime } from './common.js';
+// Developer page: what needs you first (questions, spec decisions), then tickets with their full report, testers, progress.
+import { $, $$, store, esc, md, api, connectRelay, t, setLang, applyI18n, applyTheme, messageEl, fmtTime } from './common.js';
 
 const L = {
   en: {
-    questions: 'Questions from sub-sessions', questionsHelp: 'Your agent answers these with "qa-hub answer". You can also answer here.',
-    tickets: 'Tickets', testers: 'Testers', progress: 'Case progress', conversation: 'Conversation',
-    runtimeOn: 'local runtime connected', runtimeOff: 'local runtime offline', noQuestions: 'No open questions.',
-    decision: 'Decision', note: 'Note for the agent', testerMsg: 'Message for the tester (optional)', answer: 'Answer',
-    intended: 'intended — not a bug', bug: 'bug', undecided: 'undecided — needs a spec decision',
-    tTesters: 'testers', tOnline: 'online', tPass: 'pass', tFail: 'fail / blocked', tOpenQ: 'open questions', tTickets: 'open tickets',
-    tFix: 'waiting re-check', tSpec: 'needs spec', answered: 'Recently answered', pick: 'Pick a tester to see the conversation.',
+    needsYou: 'Needs your decision', tickets: 'Tickets', testers: 'Testers', progress: 'Case progress',
+    runtimeOn: 'local runtime connected', runtimeOff: 'local runtime offline — answers and state changes wait for it',
+    nothing: 'Nothing waiting for you.', question: 'question', needsSpec: 'spec decision',
+    summary: (d) => `${d.testers} testers (${d.online} online) · cases ${d.done}/${d.total} · failed ${d.fail} · open tickets ${d.open}`,
+    fOpen: 'Open', fRecheck: 'Re-check', fDone: 'Done', fAll: 'All',
+    pick: 'Pick a question, ticket or tester on the left.', asked: 'asked', context: 'What the sub-session checked',
+    decision: 'Decision', bug: 'Bug', intended: 'Intended — not a bug', undecided: 'Undecided — needs a spec decision',
+    note: 'Note for the agent (write it as a rule: it is reused for similar reports)', testerMsg: 'Message for the tester (optional)', answer: 'Answer',
+    conversation: 'Conversation', showConv: 'Show conversation', fixReady: 'Fixed — ask to re-check', close: 'Close', reopen: 'Reopen',
+    comments: 'Comments', reporter: 'reporter', reports: (n) => `${n} reports`, devices: (n) => `${n} devices`, msgs: (n) => `${n} messages`,
+    offlineAction: 'The local runtime is offline: the state changes here, but the reporter is not asked to re-check and GitHub is not updated. Change it after the runtime is back.',
   },
   ko: {
-    questions: '서브 세션 질문함', questionsHelp: '보통은 에이전트가 "qa-hub answer"로 답해요. 여기서 직접 답해도 돼요.',
-    tickets: '티켓', testers: '테스터', progress: '케이스 진행', conversation: '대화',
-    runtimeOn: '로컬 런타임 연결됨', runtimeOff: '로컬 런타임 오프라인', noQuestions: '대기 중인 질문이 없어요.',
-    decision: '결정', note: '에이전트에게 줄 설명', testerMsg: '테스터에게 전할 말 (선택)', answer: '답하기',
-    intended: '의도된 동작 — 버그 아님', bug: '버그', undecided: '미정 — 명세 결정 필요',
-    tTesters: '테스터', tOnline: '접속 중', tPass: '통과', tFail: '실패·막힘', tOpenQ: '대기 질문', tTickets: '열린 티켓',
-    tFix: '재확인 대기', tSpec: '명세 결정 필요', answered: '최근 답한 질문', pick: '테스터를 고르면 대화를 볼 수 있어요.',
+    needsYou: '결정이 필요한 것', tickets: '티켓', testers: '테스터', progress: '케이스 진행',
+    runtimeOn: '로컬 런타임 연결됨', runtimeOff: '로컬 런타임 꺼짐 — 답과 상태 변경이 대기해요',
+    nothing: '지금 기다리는 일이 없어요.', question: '질문', needsSpec: '명세 결정',
+    summary: (d) => `테스터 ${d.testers}명 (접속 ${d.online}) · 케이스 ${d.done}/${d.total} · 실패 ${d.fail} · 열린 티켓 ${d.open}`,
+    fOpen: '열림', fRecheck: '재확인 대기', fDone: '완료', fAll: '전체',
+    pick: '왼쪽에서 질문, 티켓, 테스터를 고르세요.', asked: '질문', context: '서브 세션이 확인한 내용',
+    decision: '결정', bug: '버그', intended: '의도된 동작 — 버그 아님', undecided: '미정 — 명세 결정 필요',
+    note: '에이전트에게 줄 설명 (규칙처럼 써 주세요: 비슷한 제보에 다시 쓰여요)', testerMsg: '테스터에게 전할 말 (선택)', answer: '답하기',
+    conversation: '대화', showConv: '대화 보기', fixReady: '수정 완료 — 재확인 요청', close: '닫기', reopen: '다시 열기',
+    comments: '댓글', reporter: '제보자', reports: (n) => `제보 ${n}건`, devices: (n) => `기기 ${n}대`, msgs: (n) => `메시지 ${n}`,
+    offlineAction: '로컬 런타임이 꺼져 있어요. 상태는 바뀌지만 재확인 요청과 GitHub 반영은 되지 않으니, 런타임을 켠 뒤에 바꿔 주세요.',
   },
 };
 let lang = 'en';
-const l = (k) => (L[lang] ?? L.en)[k] ?? k;
-const state = { code: store.get('qa:admin'), data: null, conv: null };
+const l = (k, ...a) => {
+  const v = (L[lang] ?? L.en)[k] ?? L.en[k] ?? k;
+  return typeof v === 'function' ? v(...a) : v;
+};
+const state = { code: store.get('qa:admin'), data: null, hub: null, sel: null, filter: 'open' };
 const call = (path, opts = {}) => api(path, { admin: state.code, ...opts });
+const tz = () => state.hub?.timezone;
+const OPEN = (x) => !['closed', 'verified'].includes(x.state);
+const label = (x) => (x.tracker === 'github' ? `#${x.number}` : x.key);
+const title = (x) => String(x.title ?? '').replace(/^\[QA\]\s*/, '');
 applyI18n();
 
 $('#gate-form').addEventListener('submit', async (e) => {
@@ -51,119 +67,208 @@ async function load() {
     setLang(hub.language);
   }
   applyI18n();
-  document.querySelectorAll('.js-l').forEach((el) => (el.textContent = l(el.dataset.l)));
-  if (!hub.empty) $('#title').textContent = `${hub.service.name} ${hub.service.version ?? ''}`;
+  applyTheme(hub.theme);
+  $$('.js-l').forEach((el) => (el.textContent = l(el.dataset.l)));
+  if (!hub.empty) {
+    $('#title').textContent = hub.service.name;
+    $('#version').textContent = hub.service.version ?? '';
+    document.title = `${hub.service.name} · developer`;
+  }
   render();
+}
+
+/** Testers grouped by name (one person may use several browsers). */
+function people() {
+  const d = state.data;
+  const online = new Set(d.testersOnline.map((x) => x.clientId));
+  const by = new Map();
+  for (const x of d.testers) {
+    const p = by.get(x.name) ?? { name: x.name, clients: [], messages: 0, lastSeen: '', online: false };
+    p.clients.push(x.clientId);
+    p.messages += x.messages;
+    if (x.lastSeen > p.lastSeen) p.lastSeen = x.lastSeen;
+    p.online ||= online.has(x.clientId);
+    by.set(x.name, p);
+  }
+  return [...by.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
 }
 
 function render() {
   const d = state.data;
-  const open = d.tickets.filter((x) => !['closed', 'verified'].includes(x.state));
+  const cases = state.hub.cases ?? [];
+  const ppl = people();
   const marks = (s) => d.progress.filter((p) => s.includes(p.status)).length;
-  const openQ = d.questions.filter((q) => q.status === 'open');
-  const rt = $('#runtime');
-  rt.textContent = d.daemonOnline ? l('runtimeOn') : l('runtimeOff');
-  rt.className = `presence ${d.daemonOnline ? 'on' : 'off'}`;
-  const tile = (n, label, cls = '') => `<div class="tile ${cls}"><b>${n}</b><span>${label}</span></div>`;
-  $('#tiles').innerHTML = [
-    tile(d.testers.length, l('tTesters')),
-    tile(d.testersOnline.length, l('tOnline')),
-    tile(marks(['pass']), l('tPass'), 'ok'),
-    tile(marks(['fail', 'blocked']), l('tFail'), 'bad'),
-    tile(openQ.length, l('tOpenQ'), openQ.length ? 'warn' : ''),
-    tile(open.length, l('tTickets')),
-    tile(d.tickets.filter((x) => x.state === 'fix-ready').length, l('tFix')),
-    tile(open.filter((x) => x.needsSpec).length, l('tSpec')),
-  ].join('');
+  $('#summary').textContent = l('summary', {
+    testers: ppl.length, online: ppl.filter((p) => p.online).length, done: marks(['pass', 'fail', 'blocked']),
+    total: cases.length * Math.max(1, ppl.length), fail: marks(['fail']), open: d.tickets.filter(OPEN).length,
+  });
+  $('#runtime').textContent = d.daemonOnline ? l('runtimeOn') : l('runtimeOff');
+  $('#runtime-dot').className = `dot ${d.daemonOnline ? 'on' : 'off'}`;
+  const sel = (kind, id) => (state.sel?.kind === kind && state.sel.id === id ? 'sel' : '');
 
-  // questions
-  const answered = d.questions.filter((q) => q.status !== 'open').slice(0, 8);
-  $('#question-list').innerHTML =
-    (openQ.length
-      ? openQ.map((q) => `<form class="question" data-id="${esc(q.id)}">
-          <div class="q-head"><b>${esc(q.id)}</b> · ${esc(q.tester)} · <span class="muted">${esc(fmtTime(q.createdAt, state.hub?.timezone, 'time'))}</span></div>
-          <p class="q-text">${esc(q.question)}</p>
-          <p class="muted">${esc(q.context)}</p>
-          <div class="q-form">
-            <select name="decision"><option value="bug">${l('bug')}</option><option value="intended">${l('intended')}</option><option value="undecided">${l('undecided')}</option></select>
-            <input name="note" required placeholder="${esc(l('note'))}" />
-            <input name="testerMessage" placeholder="${esc(l('testerMsg'))}" />
-            <button type="submit">${l('answer')}</button>
-          </div>
-        </form>`).join('')
-      : `<p class="muted">${l('noQuestions')}</p>`) +
-    (answered.length
-      ? `<h3>${l('answered')}</h3><ul class="answered">${answered.map((q) => `<li><b>${esc(q.decision ?? q.status)}</b> (${esc(q.decidedBy ?? '')}) — ${esc(q.question)}${q.note ? ` → <span class="muted">${esc(q.note)}</span>` : ''}</li>`).join('')}</ul>`
-      : '');
+  // needs you: open questions, then open tickets that need a spec decision
+  const openQ = d.questions.filter((q) => q.status === 'open');
+  const specT = d.tickets.filter((x) => OPEN(x) && x.needsSpec);
+  $('#needs-count').textContent = openQ.length + specT.length || '';
+  $('#needs').innerHTML =
+    [
+      ...openQ.map((q) => `<li class="row click ${sel('q', q.id)}" data-sel="q:${esc(q.id)}"><span class="dot blocked"></span>
+        <span class="key">${l('question')}</span><span class="grow">${esc(q.question)}</span><span class="meta">${esc(q.tester)} · ${esc(fmtTime(q.createdAt, tz(), 'time'))}</span></li>`),
+      ...specT.map((x) => `<li class="row click ${sel('t', x.key)}" data-sel="t:${esc(x.key)}"><span class="dot spec"></span>
+        <span class="key">${esc(label(x))}</span><span class="grow">${esc(title(x))}</span><span class="meta">${l('needsSpec')}</span></li>`),
+    ].join('') || `<li class="empty">${l('nothing')}</li>`;
 
   // tickets
+  const F = { open: (x) => OPEN(x) && x.state !== 'fix-ready', recheck: (x) => x.state === 'fix-ready', done: (x) => !OPEN(x), all: () => true };
+  const counts = Object.fromEntries(Object.entries(F).map(([k, f]) => [k, d.tickets.filter(f).length]));
+  $('#filters').innerHTML = [['open', 'fOpen'], ['recheck', 'fRecheck'], ['done', 'fDone'], ['all', 'fAll']]
+    .map(([k, s]) => `<button data-filter="${k}" class="${state.filter === k ? 'on' : ''}">${l(s)} ${counts[k]}</button>`).join('');
+  $('#ticket-count').textContent = d.tickets.length || '';
   const st = t('state');
-  $('#ticket-table').innerHTML = `<thead><tr><th>ID</th><th></th><th></th><th>Title</th><th>Reporter</th><th>Case</th><th>#</th></tr></thead><tbody>${d.tickets
-    .map((x) => `<tr class="st-${x.state}">
-      <td>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.tracker === 'github' ? `#${x.number}` : x.key)}</a>` : esc(x.key)}</td>
-      <td><span class="pill state">${esc(st[x.state] ?? x.state)}</span>${x.needsSpec ? ' <span class="pill">needs-spec</span>' : ''}</td>
-      <td>${esc((x.severity ?? '').replace('severity:', ''))}</td>
-      <td class="left">${esc(x.title)}</td><td>${esc(x.reporter)}</td><td>${esc(x.caseId ?? '')}</td><td>${x.reports}</td></tr>`)
-    .join('')}</tbody>`;
+  const list = d.tickets.filter(F[state.filter]);
+  $('#tickets').innerHTML =
+    list.map((x) => `<li class="row click ${sel('t', x.key)} ${OPEN(x) ? '' : 'done'}" data-sel="t:${esc(x.key)}">
+      <span class="dot ${x.needsSpec && OPEN(x) ? 'spec' : x.state}" title="${esc(st[x.state] ?? x.state)}"></span>
+      <span class="key">${esc(label(x))}</span><span class="grow">${esc(title(x))}</span>
+      <span class="meta">${esc((x.severity ?? '').replace('severity:', ''))}</span>
+      <span class="meta">${x.caseId ? esc(x.caseId) + ' · ' : ''}${esc(x.reporter)}${x.reports > 1 ? ` +${x.reports - 1}` : ''}</span></li>`).join('') ||
+    `<li class="empty">—</li>`;
 
   // testers
-  const online = new Set(d.testersOnline.map((x) => x.clientId));
-  $('#tester-list').innerHTML = d.testers
-    .map((x) => `<li data-client="${esc(x.clientId)}" class="${state.conv === x.clientId ? 'active' : ''}">
-      <span class="presence ${online.has(x.clientId) ? 'on' : 'off'}"></span><b>${esc(x.name)}</b>
-      <span class="muted">${x.messages} msg · ${esc(fmtTime(x.lastSeen, state.hub?.timezone))}</span></li>`)
+  $('#tester-count').textContent = ppl.length || '';
+  $('#testers').innerHTML = ppl
+    .map((p) => `<li class="row click ${sel('p', p.name)}" data-sel="p:${esc(p.name)}"><span class="dot ${p.online ? 'on' : 'off'}"></span>
+      <span class="grow">${esc(p.name)}</span><span class="meta">${l('msgs', p.messages)}${p.clients.length > 1 ? ` · ${l('devices', p.clients.length)}` : ''} · ${esc(fmtTime(p.lastSeen, tz()))}</span></li>`)
     .join('');
-  if (!state.conv) $('#conversation').innerHTML = `<p class="muted">${l('pick')}</p>`;
 
-  // progress
-  const cases = state.hub.cases ?? [];
-  const testers = [...new Set(d.progress.map((p) => p.tester))];
+  // progress matrix
+  const names = [...new Set(d.progress.map((p) => p.tester))];
   const cell = (w, id) => {
     const p = d.progress.find((x) => x.tester === w && x.caseId === id);
     const s = p?.status ?? 'todo';
-    return `<td class="cell st-${s}" title="${esc(p?.note ?? '')}">${s === 'todo' ? '' : t(s)}</td>`;
+    return `<td class="cell ${s}" title="${esc(p?.note ?? '')}">${s === 'todo' ? '' : t(s)}</td>`;
   };
-  $('#progress-table').innerHTML = `<thead><tr><th></th>${cases.map((c) => `<th title="${esc(c.title)}">${esc(c.id)}</th>`).join('')}</tr></thead>
-    <tbody>${testers.map((w) => `<tr><th>${esc(w)}</th>${cases.map((c) => cell(w, c.id)).join('')}</tr>`).join('')}</tbody>`;
+  $('#progress').innerHTML = `<thead><tr><th></th>${cases.map((c) => `<th class="case" title="${esc(c.title)}">${esc(c.id)}</th>`).join('')}</tr></thead>
+    <tbody>${names.map((w) => `<tr><th>${esc(w)}</th>${cases.map((c) => cell(w, c.id)).join('')}</tr>`).join('')}</tbody>`;
+
+  if (!state.sel) $('#detail').innerHTML = `<p class="faint">${l('pick')}</p>`;
 }
 
-$('#question-list').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.target;
-  const data = Object.fromEntries(new FormData(f));
-  f.querySelector('button').disabled = true;
-  try {
-    await call(`/api/questions/${encodeURIComponent(f.dataset.id)}`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ decision: data.decision, note: data.note, testerMessage: data.testerMessage || null }),
-    });
-    await load();
-  } catch (err) {
-    alert(err.message);
-    f.querySelector('button').disabled = false;
-  }
-});
-
-$('#tester-list').addEventListener('click', async (e) => {
-  const li = e.target.closest('[data-client]');
-  if (!li) return;
-  state.conv = li.dataset.client;
-  const tester = state.data.testers.find((x) => x.clientId === state.conv);
-  $('#conv-name').textContent = tester?.name ?? '';
-  const list = await call(`/api/messages?clientId=${state.conv}`);
-  $('#conversation').innerHTML = '';
-  list.forEach((m) => addConv(m.role, m.text, m.shots));
+$('#filters').addEventListener('click', (e) => {
+  const f = e.target.closest('[data-filter]')?.dataset.filter;
+  if (!f) return;
+  state.filter = f;
   render();
 });
+$('.admin-list').addEventListener('click', (e) => {
+  const v = e.target.closest('[data-sel]')?.dataset.sel;
+  if (!v) return;
+  const [kind, ...rest] = v.split(':');
+  select(kind, rest.join(':'));
+});
 
-function addConv(role, text, shots = []) {
-  const el = document.createElement('div');
-  el.className = `msg ${role}`;
-  const imgs = shots.map((k) => `<a href="${API}/shots/${k}" target="_blank" rel="noopener"><img src="${API}/shots/${k}" alt="" /></a>`).join('');
-  el.innerHTML = `${role === 'tester' ? esc(text).replace(/\n/g, '<br>') : md(text)}${imgs ? `<div class="shots">${imgs}</div>` : ''}`;
-  $('#conversation').appendChild(el);
-  $('#conversation').scrollTop = $('#conversation').scrollHeight;
+// ---------------- detail pane ----------------
+async function select(kind, id) {
+  state.sel = { kind, id };
+  render();
+  const el = $('#detail');
+  if (kind === 'q') return showQuestion(state.data.questions.find((q) => q.id === id));
+  if (kind === 't') return showTicket(id);
+  if (kind === 'p') {
+    const p = people().find((x) => x.name === id);
+    el.innerHTML = `<h2>${esc(p.name)}</h2><div class="meta-line"><span>${l('msgs', p.messages)}</span><span>${esc(fmtTime(p.lastSeen, tz()))}</span></div><div id="conv"></div>`;
+    for (const c of p.clients) await showConversation(c, $('#conv'), p.clients.length > 1);
+  }
+  if (window.matchMedia('(max-width: 760px)').matches) el.scrollIntoView({ behavior: 'smooth' });
+}
+
+async function showConversation(clientId, into, separate = false) {
+  const list = await call(`/api/messages?clientId=${encodeURIComponent(clientId)}`);
+  const box = document.createElement('div');
+  box.className = 'conv';
+  box.dataset.client = clientId;
+  if (separate) box.style.marginBottom = '10px';
+  list.forEach((m) => box.appendChild(messageEl(m.role, m.text, m.shots)));
+  into.appendChild(box);
+}
+
+function showQuestion(q) {
+  if (!q) return;
+  $('#detail').innerHTML = `
+    <div class="meta-line" style="margin-top:0"><span class="key">${esc(q.id)}</span><span>${esc(q.tester)}</span><span>${esc(fmtTime(q.createdAt, tz()))}</span></div>
+    <h2>${esc(q.question)}</h2>
+    <div class="block-label">${l('context')}</div><div class="context-box">${esc(q.context)}</div>
+    ${q.status === 'open' ? `<form class="answer-form" id="answer-form">
+      <div class="block-label">${l('decision')}</div>
+      <div class="choices">${['bug', 'intended', 'undecided'].map((k, i) => `<label><input type="radio" name="decision" value="${k}" ${i === 0 ? 'checked' : ''} />${l(k)}</label>`).join('')}</div>
+      <textarea name="note" rows="2" required placeholder="${esc(l('note'))}"></textarea>
+      <input name="testerMessage" placeholder="${esc(l('testerMsg'))}" />
+      <div><button type="submit" class="primary">${l('answer')}</button></div>
+    </form>` : `<p class="muted"><b>${esc(q.decision)}</b> (${esc(q.decidedBy ?? '')}) — ${esc(q.note ?? '')}</p>`}
+    <div class="block-label">${l('conversation')}</div><div id="conv"></div>`;
+  showConversation(q.clientId, $('#conv'));
+  $('#answer-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const data = Object.fromEntries(new FormData(f));
+    f.querySelector('button').disabled = true;
+    try {
+      await call(`/api/questions/${encodeURIComponent(q.id)}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ decision: data.decision, note: data.note, testerMessage: data.testerMessage || null }),
+      });
+      state.sel = null;
+      await load();
+    } catch (err) {
+      alert(err.message);
+      f.querySelector('button').disabled = false;
+    }
+  });
+}
+
+async function showTicket(key) {
+  const x = await call(`/api/tickets/${encodeURIComponent(key)}`);
+  const st = t('state');
+  const area = state.hub.areas?.find((a) => a.label === x.area)?.name ?? x.area;
+  const actions = [
+    OPEN(x) && x.state !== 'fix-ready' ? `<button data-state="fix-ready" class="primary">${l('fixReady')}</button>` : '',
+    OPEN(x) ? `<button data-state="closed">${l('close')}</button>` : `<button data-state="reopened">${l('reopen')}</button>`,
+    x.clientId ? `<button data-conv="${esc(x.clientId)}">${l('showConv')}</button>` : '',
+    x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" style="align-self:center">GitHub ↗</a>` : '',
+  ].join('');
+  $('#detail').innerHTML = `
+    <div class="meta-line" style="margin-top:0"><span class="key">${esc(label(x))}</span><span><span class="dot ${x.needsSpec && OPEN(x) ? 'spec' : x.state}"></span> ${esc(st[x.state] ?? x.state)}${x.needsSpec ? ` · ${l('needsSpec')}` : ''}</span></div>
+    <h2>${esc(title(x))}</h2>
+    <div class="meta-line">
+      ${x.severity ? `<span>${esc(x.severity.replace('severity:', ''))}</span>` : ''}${area ? `<span>${esc(area)}</span>` : ''}${x.caseId ? `<span class="key">${esc(x.caseId)}</span>` : ''}
+      <span>${l('reporter')} ${esc(x.reporter)}</span><span>${l('reports', x.reports)}</span><span>${esc(fmtTime(x.createdAt, tz()))}</span>
+    </div>
+    <div class="actions">${actions}</div>
+    ${!state.data.daemonOnline && OPEN(x) ? `<p class="faint" style="font-size:12px">${l('offlineAction')}</p>` : ''}
+    <div class="prose">${md(x.body ?? '')}</div>
+    ${x.comments?.length ? `<div class="block-label">${l('comments')}</div>${x.comments.map((c) => `<div class="comment"><div class="who">${esc(c.author)} · ${esc(fmtTime(c.createdAt, tz()))}</div><div class="prose">${md(c.body)}</div></div>`).join('')}` : ''}
+    <div id="conv"></div>`;
+  $('#detail .actions').addEventListener('click', async (e) => {
+    const conv = e.target.closest('[data-conv]')?.dataset.conv;
+    if (conv) {
+      $('#conv').innerHTML = `<div class="block-label">${l('conversation')}</div>`;
+      return showConversation(conv, $('#conv'));
+    }
+    const s = e.target.closest('[data-state]')?.dataset.state;
+    if (!s) return;
+    e.target.disabled = true;
+    try {
+      await call(`/api/tickets/${encodeURIComponent(x.key)}`, {
+        method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state: s }),
+      });
+      await load();
+      await showTicket(x.key);
+    } catch (err) {
+      alert(err.message);
+      e.target.disabled = false;
+    }
+  });
 }
 
 let reloadTimer;
@@ -177,7 +282,10 @@ async function start() {
   $('#app').classList.remove('hidden');
   await load();
   connectRelay({ role: 'admin', code: state.code }, (m) => {
-    if (m.type === 'live' && m.clientId === state.conv) addConv(m.role, m.text, m.shots);
+    if (m.type === 'live') {
+      const box = $(`#detail .conv[data-client="${CSS.escape(m.clientId)}"]`);
+      if (box) box.appendChild(messageEl(m.role, m.text, m.shots));
+    }
     if (m.type === 'changed' || m.type === 'presence' || m.type === 'welcome') reloadSoon();
   });
   setInterval(reloadSoon, 30000);

@@ -8,7 +8,7 @@
 //   tester → : chat{text,shots[]}
 //   → tester : welcome{daemonOnline} presence{daemonOnline} reply{text,system?} status{state} echo{text,shots} changed{what}
 //   daemon → : reply{clientId,name,text,system?} status{clientId,state}
-//   → daemon : welcome{testers[]} chat{clientId,name,text,shots[]} question_answered{id}
+//   → daemon : welcome{testers[]} chat{clientId,name,text,shots[]} question_answered{id} ticket_state{key,state,note}
 //   → admin  : welcome{daemonOnline,testers[]} presence{…} live{clientId,name,role,text,shots} status{clientId,state} changed{what}
 import { DurableObject } from 'cloudflare:workers';
 import { safeEqual, now, CLIENT_ID, SHOT_KEY } from './util.js';

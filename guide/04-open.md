@@ -30,7 +30,12 @@ Draft a message for the developer to send (in `config.language`):
 - hub URL (`hub.siteUrl`, or `hub.apiBase` in worker-assets mode) and the **access code** (`.qa-hub/state/secrets.json` → `accessCode`)
 - where to test (`target.url`, access notes)
 - "Tell the QA agent in the chat — no ticket format needed"
+- "Keep the hub open next to the app (it works as a narrow side panel): it shows one case at a time — follow the steps,
+  mark the result, and report problems in the chat below it"
 
-The developer view is `<hub>/admin.html` with the **admin code** (`adminCode`). Give it only to the developer.
+The developer view is `<hub>/admin` with the **admin code** (`adminCode`). Give it only to the developer.
+It lists what needs a decision first (open questions, `needs-spec` tickets), then tickets with the full report
+(images, agent analysis, comments, conversation). Answers and ticket state changes made there go through `qa-hub serve`
+(re-check request to the reporter, GitHub labels), so they need the runtime to be online.
 
 Next: [05-supervise.md](05-supervise.md)

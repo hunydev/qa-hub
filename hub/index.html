@@ -14,71 +14,65 @@
       <form id="gate-form">
         <label><span data-i18n="name"></span><input id="gate-name" required maxlength="30" data-i18n-ph="namePh" /></label>
         <label><span data-i18n="code"></span><input id="gate-code" required type="password" autocomplete="off" data-i18n-ph="codePh" /></label>
-        <button type="submit" data-i18n="enter"></button>
+        <button type="submit" class="primary" data-i18n="enter"></button>
         <p id="gate-error" class="error"></p>
       </form>
     </div>
   </section>
 
   <div id="app" class="hidden">
-    <header class="topbar">
-      <div class="brand"><strong class="js-title">QA hub</strong><span class="chip" id="version"></span></div>
-      <nav>
-        <a href="#guide" data-i18n="guide"></a>
-        <a href="#cases" data-i18n="cases"></a>
-        <a href="#mine" data-i18n="mine"></a>
-        <a href="#team" data-i18n="team"></a>
-        <a href="#tickets" data-i18n="tickets"></a>
-        <a href="#spec" data-i18n="spec"></a>
-      </nav>
-      <div class="me"><span id="me-name"></span> <button id="leave" class="link" data-i18n="leave"></button></div>
+    <header class="top">
+      <span class="title js-title">QA hub</span><span id="version" class="key"></span>
+      <span class="spacer"></span>
+      <span class="meter"><span id="meter-text"></span><span class="bar" id="meter-bar"></span></span>
+      <span id="me-name" class="muted"></span>
+      <button id="leave" class="plain" data-i18n="leave"></button>
     </header>
 
-    <div class="layout">
-      <main>
-        <p id="not-published" class="card hidden" data-i18n="notPublished"></p>
-        <section id="guide" class="card">
-          <div class="target"><span data-i18n="target"></span>: <a id="target-link" target="_blank" rel="noopener"></a> <span id="target-notes" class="muted"></span></div>
-          <div id="guide-body" class="prose"></div>
-        </section>
+    <div class="shell">
+      <nav class="rail" aria-label="cases">
+        <div class="section-head"><span data-i18n="cases"></span><span class="count" id="rail-count"></span></div>
+        <ul id="rail" class="list"></ul>
+      </nav>
 
-        <section id="cases" class="card">
-          <h2><span data-i18n="cases"></span> <small id="my-progress" class="muted"></small></h2>
-          <div id="case-list"></div>
-        </section>
+      <section class="work">
+        <div id="alerts"></div>
+        <div class="tabs" role="tablist">
+          <button data-tab="work" data-i18n="tabWork"></button>
+          <button data-tab="mine"><span data-i18n="mine"></span><span class="count" id="mine-count"></span></button>
+          <button data-tab="tickets"><span data-i18n="tickets"></span><span class="count" id="tickets-count"></span></button>
+          <button data-tab="team" data-i18n="team"></button>
+          <button data-tab="spec" data-i18n="spec"></button>
+          <button data-tab="guide" data-i18n="guide"></button>
+        </div>
 
-        <section id="mine" class="card">
-          <h2 data-i18n="mine"></h2>
-          <ul id="my-tickets" class="tickets"></ul>
-        </section>
-
-        <section id="team" class="card">
-          <h2><span data-i18n="team"></span> <small id="online" class="muted"></small></h2>
-          <div class="table-wrap"><table id="team-table"></table></div>
-        </section>
-
-        <section id="tickets" class="card">
-          <h2 data-i18n="tickets"></h2>
-          <ul id="all-tickets" class="tickets"></ul>
-        </section>
-
-        <section id="spec" class="card">
-          <details><summary><h2 data-i18n="spec"></h2></summary><div id="spec-body" class="prose"></div></details>
-        </section>
-      </main>
+        <div class="pane" data-pane="work">
+          <p id="not-published" class="muted hidden" data-i18n="notPublished"></p>
+          <div class="target"><span data-i18n="target"></span><a id="target-link" target="_blank" rel="noopener"></a><span id="target-notes" class="faint"></span></div>
+          <select id="case-picker" class="case-picker" aria-label="case"></select>
+          <div id="case"></div>
+        </div>
+        <div class="pane hidden" data-pane="mine"><ul id="my-tickets" class="list"></ul></div>
+        <div class="pane hidden" data-pane="tickets"><ul id="all-tickets" class="list"></ul></div>
+        <div class="pane hidden" data-pane="team"><p id="online" class="muted"></p><div class="table-wrap"><table id="team-table" class="matrix"></table></div></div>
+        <div class="pane hidden" data-pane="spec"><div id="spec-body" class="prose"></div></div>
+        <div class="pane hidden" data-pane="guide"><div id="guide-body" class="prose"></div><p><button id="guide-done" class="primary" data-i18n="startTesting"></button></p></div>
+      </section>
 
       <aside class="chat">
-        <div class="chat-head">
-          <div><strong data-i18n="agent"></strong> <span id="presence" class="presence off"></span></div>
-          <span id="agent-status" class="muted"></span>
-        </div>
+        <div class="chat-head"><b data-i18n="agent"></b><span id="presence-dot" class="dot off"></span><span id="presence" class="faint"></span></div>
+        <div id="agent-status" class="agent-status"></div>
         <div id="messages" class="messages"></div>
-        <div id="attachments" class="attachments"></div>
-        <form id="chat-form" class="chat-form">
-          <button type="button" id="attach-btn" class="ghost icon" data-i18n-title="attach" aria-label="attach">📎</button>
-          <input type="file" id="file-input" accept="image/*" multiple hidden />
+        <form id="chat-form" class="composer">
+          <div id="ctx-line" class="ctx-line hidden"><span data-i18n="about"></span><span id="ctx-chip" class="ctx"></span><button type="button" id="ctx-clear" class="plain" aria-label="remove">×</button></div>
+          <div id="attachments" class="attachments"></div>
           <textarea id="chat-input" rows="3" data-i18n-ph="chatPh"></textarea>
-          <button type="submit" id="send-btn" data-i18n="send"></button>
+          <input type="file" id="file-input" accept="image/*" multiple hidden />
+          <div class="actions">
+            <button type="button" id="attach-btn" data-i18n="attach"></button>
+            <span class="hint" data-i18n="pasteHint"></span>
+            <button type="submit" id="send-btn" class="primary" data-i18n="send"></button>
+          </div>
         </form>
       </aside>
     </div>

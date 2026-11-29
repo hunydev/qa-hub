@@ -1,4 +1,5 @@
-import { $, store, esc, md, api, connectRelay, t, setLang, applyI18n, API } from './common.js';
+// Tester page: a work panel that sits next to the app under test — the current case, then the chat.
+import { $, $$, store, esc, md, api, connectRelay, t, setLang, applyI18n, applyTheme, messageEl, API } from './common.js';
 
 const state = {
   name: store.get('qa:name'),
@@ -6,14 +7,18 @@ const state = {
   clientId: store.get('qa:clientId'),
   hub: null,
   progress: [],
+  tickets: [],
   attachments: [],
   relay: null,
+  current: null, // case id on screen
+  ctx: null, // { id, title } attached to the next chat messages
 };
 if (!state.clientId) {
   state.clientId = crypto.randomUUID();
   store.set('qa:clientId', state.clientId);
 }
 const call = (path, opts = {}) => api(path, { code: state.code, ...opts });
+const DONE = ['pass', 'fail', 'blocked'];
 applyI18n();
 
 // ---------------- gate ----------------
@@ -37,17 +42,33 @@ $('#leave').addEventListener('click', () => {
   location.reload();
 });
 
+// ---------------- tabs ----------------
+function showTab(name) {
+  $$('.tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+  $$('.work [data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== name));
+  $('.work').scrollTop = 0;
+}
+$('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]');
+  if (b) showTab(b.dataset.tab);
+});
+const guideKey = () => `qa:guide-seen:${state.hub?.service?.name ?? ''}:${state.hub?.service?.version ?? ''}`;
+$('#guide-done').addEventListener('click', () => {
+  store.set(guideKey(), '1');
+  showTab('work');
+});
+
 // ---------------- hub content ----------------
 async function loadHub() {
   state.hub = await call('/api/hub');
   const h = state.hub;
   if (h.language) setLang(h.language);
   applyI18n();
+  applyTheme(h.theme);
   $('#not-published').classList.toggle('hidden', !h.empty);
   if (h.empty) return;
-  const title = `${h.service.name} ${t('hub')}`;
-  document.title = title;
-  document.querySelectorAll('.js-title').forEach((el) => (el.textContent = title));
+  document.title = `${h.service.name} ${t('hub')}`;
+  $$('.js-title').forEach((el) => (el.textContent = h.service.name));
   $('#version').textContent = h.service.version ?? '';
   $('#target-link').href = h.target?.url ?? '#';
   $('#target-link').textContent = h.target?.url ?? '';
@@ -58,51 +79,119 @@ async function loadHub() {
 }
 
 // ---------------- cases ----------------
-const LABEL = (s) => t(s);
-const mine = (id) => state.progress.find((p) => p.tester === state.name && p.caseId === id);
+const cases = () => state.hub?.cases ?? [];
+const mark = (id) => state.progress.find((p) => p.tester === state.name && p.caseId === id);
+const statusOf = (id) => mark(id)?.status ?? 'todo';
+const isDone = (id) => DONE.includes(statusOf(id));
+const stepsKey = (id) => `qa:steps:${state.name}:${id}`;
+const checkedSteps = (id) => new Set(JSON.parse(store.get(stepsKey(id)) ?? '[]'));
 
-function renderCases() {
-  const cases = state.hub?.cases ?? [];
-  const done = cases.filter((c) => ['pass', 'fail', 'blocked'].includes(mine(c.id)?.status)).length;
-  $('#my-progress').textContent = `${t('myProgress')} ${done}/${cases.length}`;
-  $('#case-list').innerHTML = cases
-    .map((c) => {
-      const p = mine(c.id);
-      const st = p?.status ?? 'todo';
-      return `<details class="case st-${st}" data-case="${esc(c.id)}">
-        <summary><span class="case-id">${esc(c.id)}</span><span class="case-title">${esc(c.title)}</span><span class="pill st-${st}">${LABEL(st)}</span></summary>
-        <div class="case-body">
-          <div><h4>${t('steps')}</h4><ol>${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>
-          <div><h4>${t('expected')}</h4><ul>${c.expected.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>
-          ${c.feature ? `<p class="muted">${esc(c.feature)}</p>` : ''}
-          <div class="case-actions">
-            <button data-set="pass" class="ok">${t('pass')}</button>
-            <button data-set="fail" class="bad">${t('fail')}</button>
-            <button data-set="blocked" class="warn">${t('blocked')}</button>
-            <input class="note" placeholder="${esc(t('note'))}" value="${esc(p?.note ?? '')}" />
-          </div>
-        </div>
-      </details>`;
-    })
-    .join('');
+/** The case on screen: the one the tester picked, else the first one without a result. */
+function pickCurrent() {
+  const list = cases();
+  if (!list.length) return null;
+  const has = (id) => id && list.some((c) => c.id === id);
+  if (state.picked && has(state.current)) return state.current;
+  const saved = store.get(currentKey());
+  if (has(saved)) return saved;
+  return (list.find((c) => !isDone(c.id)) ?? list[0]).id;
+}
+const currentKey = () => `qa:current:${state.name}`;
+function setCurrent(id) {
+  state.current = id;
+  state.picked = true;
+  store.set(currentKey(), id);
+  renderCases();
+  showTab('work');
+}
+function nextUndone(after) {
+  const list = cases();
+  const i = list.findIndex((c) => c.id === after);
+  return [...list.slice(i + 1), ...list.slice(0, i)].find((c) => !isDone(c.id))?.id ?? null;
 }
 
-$('#case-list').addEventListener('click', async (e) => {
-  const status = e.target.dataset?.set;
+function renderMeter() {
+  const list = cases();
+  const n = (s) => list.filter((c) => statusOf(c.id) === s).length;
+  const done = list.filter((c) => isDone(c.id)).length;
+  $('#meter-text').textContent = `${done}/${list.length}`;
+  const pct = (k) => (list.length ? (n(k) / list.length) * 100 : 0);
+  $('#meter-bar').innerHTML = ['pass', 'fail', 'blocked'].map((s) => `<i style="width:${pct(s)}%;background:var(--${s})"></i>`).join('');
+  $('#rail-count').textContent = `${done}/${list.length}`;
+}
+
+function renderCases() {
+  state.current = pickCurrent();
+  renderMeter();
+  const list = cases();
+  $('#rail').innerHTML = list
+    .map((c) => `<li class="row click ${c.id === state.current ? 'sel' : ''} ${isDone(c.id) ? 'done' : ''}" data-case="${esc(c.id)}">
+      <span class="dot ${statusOf(c.id)}"></span><span class="key">${esc(c.id)}</span><span class="grow">${esc(c.title)}</span></li>`)
+    .join('');
+  $('#case-picker').innerHTML = list
+    .map((c) => `<option value="${esc(c.id)}" ${c.id === state.current ? 'selected' : ''}>${esc(c.id)} · ${esc(c.title)} — ${t(statusOf(c.id))}</option>`)
+    .join('');
+  const c = list.find((x) => x.id === state.current);
+  if (!c) {
+    $('#case').innerHTML = '';
+    return;
+  }
+  const st = statusOf(c.id);
+  const checked = checkedSteps(c.id);
+  const i = list.indexOf(c);
+  $('#case').innerHTML = `
+    <div class="case-head"><span class="key">${esc(c.id)}</span><h2>${esc(c.title)}</h2>${st !== 'todo' ? `<span class="st-text ${st}">${t(st)}</span>` : ''}</div>
+    <p class="case-sub">${[c.feature, state.hub.areas?.find((x) => x.label === c.area)?.name].filter(Boolean).map(esc).join(' · ')}</p>
+    <div class="block-label">${t('steps')}</div>
+    <ol class="steps">${c.steps.map((s, n) => `<li data-step="${n}" class="${checked.has(n) ? 'done' : ''}"><span class="box">${checked.has(n) ? '✓' : ''}</span><span class="txt">${esc(s)}</span></li>`).join('')}</ol>
+    <div class="block-label">${t('expected')}</div>
+    <ul class="expect">${c.expected.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+    <div class="verdict">
+      <button data-set="pass" class="st-pass ${st === 'pass' ? 'on' : ''}">${t('pass')}</button>
+      <button data-set="fail" class="st-fail ${st === 'fail' ? 'on' : ''}">${t('fail')}</button>
+      <button data-set="blocked" class="st-blocked ${st === 'blocked' ? 'on' : ''}">${t('blocked')}</button>
+      <input class="note" placeholder="${esc(t('note'))}" value="${esc(mark(c.id)?.note ?? '')}" />
+      <button data-report>${t('reportThis')}</button>
+    </div>
+    <div class="nav-cases">
+      <button class="plain" data-go="${esc(list[i - 1]?.id ?? '')}" ${i > 0 ? '' : 'disabled'}>← ${t('prev')}</button>
+      <button class="plain" data-go="${esc(list[i + 1]?.id ?? '')}" ${i < list.length - 1 ? '' : 'disabled'}>${t('next')} →</button>
+    </div>
+    ${list.every((x) => isDone(x.id)) ? `<p class="muted" style="margin-top:18px">${t('allDone')}</p>` : ''}`;
+}
+
+$('#rail').addEventListener('click', (e) => {
+  const row = e.target.closest('[data-case]');
+  if (row) setCurrent(row.dataset.case);
+});
+$('#case-picker').addEventListener('change', (e) => setCurrent(e.target.value));
+$('#case').addEventListener('click', async (e) => {
+  const c = cases().find((x) => x.id === state.current);
+  if (!c) return;
+  const step = e.target.closest('[data-step]');
+  if (step) {
+    const set = checkedSteps(c.id);
+    const n = Number(step.dataset.step);
+    set.has(n) ? set.delete(n) : set.add(n);
+    store.set(stepsKey(c.id), JSON.stringify([...set]));
+    return renderCases();
+  }
+  const go = e.target.closest('[data-go]')?.dataset.go;
+  if (go) return setCurrent(go);
+  if (e.target.closest('[data-report]')) return setContext({ id: c.id, title: c.title });
+  const status = e.target.closest('[data-set]')?.dataset.set;
   if (!status) return;
-  const box = e.target.closest('[data-case]');
-  const caseId = box.dataset.case;
   try {
     await call('/api/progress', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ tester: state.name, caseId, status, note: box.querySelector('.note').value }),
+      body: JSON.stringify({ tester: state.name, caseId: c.id, status, note: $('#case .note').value }),
     });
     await loadProgress();
-    if (status === 'fail') {
-      const c = state.hub.cases.find((x) => x.id === caseId);
-      if (!$('#chat-input').value.trim()) $('#chat-input').value = `${caseId} (${c.title}) — ${t('fail')}: `;
-      $('#chat-input').focus();
+    if (status === 'fail') setContext({ id: c.id, title: c.title });
+    else {
+      const next = nextUndone(c.id);
+      if (next) setCurrent(next);
     }
   } catch (err) {
     alert(err.message);
@@ -116,40 +205,51 @@ async function loadProgress() {
 }
 
 function renderTeam() {
-  const cases = state.hub?.cases ?? [];
+  const list = cases();
   const testers = [...new Set([state.name, ...state.progress.map((p) => p.tester)])];
   const cell = (who, id) => {
     const p = state.progress.find((x) => x.tester === who && x.caseId === id);
     const st = p?.status ?? 'todo';
-    return `<td class="cell st-${st}" title="${esc(p?.note ?? '')}">${st === 'todo' ? '' : LABEL(st)}</td>`;
+    return `<td class="cell ${st}" title="${esc(p?.note ?? '')}">${st === 'todo' ? '' : t(st)}</td>`;
   };
-  $('#team-table').innerHTML = `<thead><tr><th></th>${cases.map((c) => `<th>${esc(c.id)}</th>`).join('')}</tr></thead>
-    <tbody>${testers.map((w) => `<tr><th>${esc(w)}</th>${cases.map((c) => cell(w, c.id)).join('')}</tr>`).join('')}</tbody>`;
+  $('#team-table').innerHTML = `<thead><tr><th></th>${list.map((c) => `<th class="case" title="${esc(c.title)}">${esc(c.id)}</th>`).join('')}</tr></thead>
+    <tbody>${testers.map((w) => `<tr><th>${esc(w)}</th>${list.map((c) => cell(w, c.id)).join('')}</tr>`).join('')}</tbody>`;
 }
 
 // ---------------- tickets ----------------
-const SEV = { 'severity:high': 'high', 'severity:medium': 'medium', 'severity:low': 'low' };
 const ticketLabel = (x) => (x.tracker === 'github' ? `#${x.number}` : x.key);
-function ticketItem(x) {
+const isMine = (x) => x.clientId === state.clientId || x.reporter === state.name;
+function ticketRow(x) {
   const st = t('state')[x.state] ?? x.state;
-  return `<li class="ticket st-${x.state}">
-    ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(ticketLabel(x))}</a>` : `<b>${esc(ticketLabel(x))}</b>`}
-    <span class="ticket-title">${esc(x.title)}</span>
-    <span class="ticket-meta">
-      ${x.severity ? `<span class="pill sev-${SEV[x.severity]}">${SEV[x.severity]}</span>` : ''}
-      ${x.caseId ? `<span class="pill">${esc(x.caseId)}</span>` : ''}
-      <span class="pill state">${esc(st)}</span>
-      ${esc(x.reporter)}${x.reports > 1 ? ` ${t('reports', x.reports - 1)}` : ''}
-    </span>
-    ${x.state === 'fix-ready' && x.clientId === state.clientId ? `<div class="reverify">🔁 ${t('reverify')}</div>` : ''}
+  const dot = x.needsSpec && !['closed', 'verified'].includes(x.state) ? 'spec' : x.state;
+  return `<li class="row ${['closed', 'verified'].includes(x.state) ? 'done' : ''}">
+    <span class="dot ${dot}" title="${esc(st)}"></span>
+    ${x.url ? `<a class="key" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(ticketLabel(x))}</a>` : `<span class="key">${esc(ticketLabel(x))}</span>`}
+    <span class="grow" title="${esc(x.title)}">${esc(x.title.replace(/^\[QA\]\s*/, ''))}</span>
+    ${x.state === 'fix-ready' && isMine(x) ? `<button data-recheck="${esc(x.key)}">${t('recheck')}</button>` : `<span class="meta">${esc(st)}</span>`}
+    <span class="meta">${x.caseId ? esc(x.caseId) + ' · ' : ''}${esc(x.reporter)}${x.reports > 1 ? ` ${t('reports', x.reports - 1)}` : ''}</span>
   </li>`;
 }
 async function loadTickets() {
-  const all = await call('/api/tickets');
-  const my = all.filter((x) => x.clientId === state.clientId);
-  $('#all-tickets').innerHTML = all.length ? all.map(ticketItem).join('') : `<li class="muted">${t('noTickets')}</li>`;
-  $('#my-tickets').innerHTML = my.length ? my.map(ticketItem).join('') : `<li class="muted">${t('noMine')}</li>`;
+  state.tickets = await call('/api/tickets');
+  const all = state.tickets;
+  const my = all.filter(isMine);
+  $('#all-tickets').innerHTML = all.length ? all.map(ticketRow).join('') : `<li class="empty">${t('noTickets')}</li>`;
+  $('#my-tickets').innerHTML = my.length ? my.map(ticketRow).join('') : `<li class="empty">${t('noMine')}</li>`;
+  $('#mine-count').textContent = my.length || '';
+  $('#tickets-count').textContent = all.length || '';
+  const recheck = my.filter((x) => x.state === 'fix-ready');
+  $('#alerts').innerHTML = recheck
+    .map((x) => `<div class="alert"><span class="dot fix-ready"></span><span class="key">${esc(ticketLabel(x))}</span>
+      <span class="grow">${t('reverifyAsk')}: ${esc(x.title.replace(/^\[QA\]\s*/, ''))}</span><button data-recheck="${esc(x.key)}">${t('recheck')}</button></div>`)
+    .join('');
 }
+document.addEventListener('click', (e) => {
+  const key = e.target.closest('[data-recheck]')?.dataset.recheck;
+  if (!key) return;
+  const x = state.tickets.find((y) => y.key === key);
+  if (x) setContext({ id: ticketLabel(x), title: x.title.replace(/^\[QA\]\s*/, '') });
+});
 
 async function loadStatus() {
   const s = await call('/api/status');
@@ -158,12 +258,16 @@ async function loadStatus() {
 }
 
 // ---------------- chat ----------------
+function setContext(ctx) {
+  state.ctx = ctx;
+  $('#ctx-line').classList.toggle('hidden', !ctx);
+  $('#ctx-chip').textContent = ctx ? `${ctx.id} ${ctx.title}` : '';
+  $('#chat-input').focus();
+}
+$('#ctx-clear').addEventListener('click', () => setContext(null));
+
 function addMessage(role, text, shots = []) {
-  const el = document.createElement('div');
-  el.className = `msg ${role}`;
-  const imgs = shots.map((k) => `<a href="${API}/shots/${k}" target="_blank" rel="noopener"><img src="${API}/shots/${k}" alt="" /></a>`).join('');
-  el.innerHTML = `${role === 'tester' ? esc(text).replace(/\n/g, '<br>') : md(text)}${imgs ? `<div class="shots">${imgs}</div>` : ''}`;
-  $('#messages').appendChild(el);
+  $('#messages').appendChild(messageEl(role, text, shots));
   $('#messages').scrollTop = $('#messages').scrollHeight;
 }
 
@@ -175,10 +279,10 @@ async function loadHistory() {
 }
 
 function setPresence(s) {
-  const el = $('#presence');
-  el.textContent = t(s === true ? 'online' : s === false ? 'offline' : s);
-  el.className = `presence ${s === true ? 'on' : 'off'}`;
+  $('#presence').textContent = t(s === true ? 'online' : s === false ? 'offline' : s);
+  $('#presence-dot').className = `dot ${s === true ? 'on' : 'off'}`;
 }
+const setAgentStatus = (s) => ($('#agent-status').textContent = s ? t('status')[s] ?? '' : '');
 
 function connect() {
   setPresence('connecting');
@@ -187,11 +291,11 @@ function connect() {
     (m) => {
       if (m.type === 'welcome' || m.type === 'presence') setPresence(m.daemonOnline);
       else if (m.type === 'reply') {
-        $('#agent-status').textContent = '';
+        setAgentStatus(null);
         addMessage(m.system ? 'system' : 'agent', m.text);
         loadTickets().catch(() => {});
       } else if (m.type === 'echo') addMessage('tester', m.text, m.shots);
-      else if (m.type === 'status') $('#agent-status').textContent = t('status')[m.state] ?? '';
+      else if (m.type === 'status') setAgentStatus(m.state);
       else if (m.type === 'changed') {
         if (m.what === 'progress') loadProgress().catch(() => {});
         if (m.what === 'tickets') loadTickets().catch(() => {});
@@ -204,8 +308,9 @@ function connect() {
 
 $('#chat-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const text = $('#chat-input').value.trim();
+  let text = $('#chat-input').value.trim();
   if (!text && !state.attachments.length) return;
+  if (state.ctx) text = `[${state.ctx.id} ${state.ctx.title}] ${text}`;
   $('#send-btn').disabled = true;
   try {
     const shots = [];
@@ -217,7 +322,7 @@ $('#chat-form').addEventListener('submit', async (e) => {
     addMessage('tester', text, shots);
     $('#chat-input').value = '';
     clearAttachments();
-    $('#agent-status').textContent = t('status').thinking;
+    setAgentStatus('thinking');
   } catch (err) {
     alert(err.message);
   } finally {
@@ -230,6 +335,7 @@ $('#chat-input').addEventListener('keydown', (e) => {
     $('#chat-form').requestSubmit();
   }
 });
+
 // ---------------- image attachments (paste · file · drop) ----------------
 const MAX_SIDE = 2000;
 const KEEP_BYTES = 1.5 * 1024 * 1024;
@@ -269,7 +375,7 @@ function clearAttachments() {
 }
 function renderAttachments() {
   $('#attachments').innerHTML = state.attachments
-    .map((a, i) => `<div class="thumb"><img src="${a.url}" alt="" /><button type="button" data-rm="${i}">×</button></div>`)
+    .map((a, i) => `<div class="thumb"><img src="${a.url}" alt="" /><button type="button" data-rm="${i}" aria-label="remove">×</button></div>`)
     .join('');
 }
 $('#attachments').addEventListener('click', (e) => {
@@ -324,6 +430,7 @@ async function start() {
       return location.reload();
     }
   }
+  showTab(!state.hub?.empty && !store.get(guideKey()) ? 'guide' : 'work');
   connect();
   setInterval(() => loadStatus().catch(() => {}), 30000);
 }
