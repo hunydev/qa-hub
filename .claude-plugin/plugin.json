@@ -1,6 +1,6 @@
 {
   "name": "qa-hub",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Hand your project to human testers: a hub with guides and test cases, sub-agents that turn tester chat into tickets, and you as the supervisor.",
   "keywords": [
     "qa",

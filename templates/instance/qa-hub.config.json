@@ -1,5 +1,6 @@
 {
   "language": "en",
+  "timezone": "UTC",
   "service": {
     "name": "<service name>",
     "version": "<version under test>",

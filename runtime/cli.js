@@ -25,7 +25,7 @@ const inst = () => loadInstance(args.instance);
 const HELP = `qa-hub — let your coding agent run human QA
 
 Setup
-  init [--name N] [--language ko|en] [--tracker github|builtin] [--repo owner/name] [--runner claude|codex] [--agent claude-code|codex]
+  init [--name N] [--language ko|en] [--timezone Asia/Seoul] [--tracker github|builtin] [--repo owner/name] [--runner claude|codex] [--agent claude-code|codex]
   doctor                         check tools, logins, config, content, Worker, tracker
   infra secrets [--rotate]       create access/admin/daemon secrets (state/secrets.json, state/worker-secrets.json)
   infra config --d1 ID --kv ID [--name qa-hub-x] [--origins url,url] [--assets]
@@ -175,6 +175,7 @@ async function init() {
   const cfg = JSON.parse(await readFile(file, 'utf8'));
   if (args.name) cfg.service.name = args.name;
   if (args.language) cfg.language = args.language;
+  cfg.timezone = args.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
   if (args.tracker) cfg.tracker = args.tracker === 'github' ? { type: 'github', repo: args.repo ?? '<owner/name>' } : { type: 'builtin' };
   if (args.runner) cfg.subsession.runner = args.runner;
   if (args.agent) {

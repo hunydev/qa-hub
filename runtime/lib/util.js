@@ -2,13 +2,13 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fmtClock } from './time.js';
 
 /** Harness root (this repository) */
 export const HARNESS = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export const log = (...a) => console.error(new Date().toISOString().slice(11, 19), ...a);
+export const log = (...a) => console.error(fmtClock(), ...a);
 
-/** Run a process without a shell. Resolves stdout, rejects with stderr on non-zero exit. */
 /** Run a command and resolve with its stdout (with `{ stderr: true }`: stdout + stderr, for CLIs that print status to stderr). */
 export function run(cmd, args, { input, cwd, env, stderr = false } = {}) {
   const [file, pre] = resolveCommand(cmd);

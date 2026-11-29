@@ -336,6 +336,7 @@ interface Tracker {
 
 ```jsonc
 {
+  "timezone": "Asia/Seoul",          // 사람이 읽는 모든 시각(허브, 로그, 결정, 리포트)의 표시 기준. 저장은 UTC
   "service": { "name": "Huddle", "version": "v0.3", "description": "사내 회의실 예약 서비스" },
   "target": { "url": "https://dev.example.com", "notes": "사내망 또는 VPN 필요" },
   "content": { "spec": "spec.md", "cases": "cases.yml", "guide": "guide.md", "context": ["CLAUDE.md", "docs/architecture.md"] },

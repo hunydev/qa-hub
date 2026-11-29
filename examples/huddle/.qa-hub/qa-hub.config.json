@@ -1,5 +1,6 @@
 {
   "language": "ko",
+  "timezone": "Asia/Seoul",
   "service": {
     "name": "Huddle",
     "version": "v0.3",

@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeZone } from './time.js';
 
 export const CONFIG_FILE = 'qa-hub.config.json';
 
@@ -26,6 +27,7 @@ export function findInstanceDir(explicit) {
 export async function loadInstance(explicit) {
   const dir = findInstanceDir(explicit);
   const config = JSON.parse(await readFile(join(dir, CONFIG_FILE), 'utf8'));
+  setTimeZone(config.timezone); // display zone for logs, decisions, reports (default: this machine's)
   const stateDir = join(dir, 'state');
   await mkdir(stateDir, { recursive: true });
   const secretsFile = join(stateDir, 'secrets.json');
