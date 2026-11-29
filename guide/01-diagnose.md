@@ -45,7 +45,7 @@ State which agent you are and test what you can do:
 
 ```bash
 cd <project>
-qa-hub init --name "<Service>" --language ko --tracker github --repo owner/name --runner claude --agent claude-code
+qa-hub init --name "<Service>" --language ko --timezone Asia/Seoul --tracker github --repo owner/name --runner claude --agent claude-code
 ```
 This creates `.qa-hub/` with `qa-hub.config.json`, `spec.md`, `cases.yml`, `guide.md`, `knowledge/` (faq, known issues, code map), `.gitignore`.
 Fill `service`, `target`, `areas` now; content comes in phase 3.
@@ -55,6 +55,7 @@ Config reference:
 | Key | Meaning |
 |---|---|
 | `language` | language of the hub and of sub-session replies |
+| `timezone` | IANA zone for every time people read (hub, logs, decisions, reports), e.g. `Asia/Seoul`. `init` writes this machine's zone (`--timezone` to override). Stored times stay UTC |
 | `service.name/version/description` | shown on the hub |
 | `target.url/notes` | where and how testers test |
 | `content.spec/cases/guide` | files in `.qa-hub/` |

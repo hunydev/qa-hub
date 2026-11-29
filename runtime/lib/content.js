@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import YAML from 'yaml';
 import { HARNESS } from './util.js';
+import { getTimeZone, zoneLabel } from './time.js';
 
 const read = (p) => (existsSync(p) ? readFile(p, 'utf8') : Promise.resolve(''));
 
@@ -17,6 +18,7 @@ export async function loadContent(inst) {
   }
   return {
     language: inst.config.language ?? 'en',
+    timezone: getTimeZone(),
     service: inst.config.service ?? {},
     target: inst.config.target ?? {},
     areas: inst.config.areas ?? [],
@@ -85,6 +87,7 @@ export async function renderSubsessionPrompt(inst, content, runnerId) {
       .map((c) => `- ${c.id} ${c.title}${c.feature ? ` [${c.feature}]` : ''} — steps: ${c.steps.join(' / ')} — expected: ${c.expected.join(' / ')}`)
       .join('\n'),
     TOOL_PREFIX: runnerId === 'claude' ? 'mcp__qa__' : '',
+    TIMEZONE: `${content.timezone ?? getTimeZone()} (${zoneLabel(content.timezone)})`,
   };
   return template.replace(/\{\{(\w+)\}\}/g, (m, k) => fill[k] ?? m);
 }

@@ -9,6 +9,18 @@ export const store = {
   del: (k) => { try { localStorage.removeItem(k); } catch { /* storage unavailable */ } },
 };
 
+/** Format a UTC ISO timestamp in the hub's time zone (published from config.timezone). kind: 'time' | 'datetime' */
+export function fmtTime(iso, tz, kind = 'datetime') {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return '';
+  const o = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(kind === 'datetime' ? { month: '2-digit', day: '2-digit' } : {}) };
+  try {
+    return d.toLocaleString('sv-SE', { ...o, timeZone: tz || undefined });
+  } catch {
+    return d.toLocaleString('sv-SE', o);
+  }
+}
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Inline markdown: code, bold, links */

@@ -1,4 +1,5 @@
 // Text summaries for the supervisor and the end-of-QA report.
+import { fmtDate, getTimeZone } from './time.js';
 
 const count = (arr, f) => arr.reduce((m, x) => ((m[f(x)] = (m[f(x)] ?? 0) + 1), m), {});
 
@@ -23,7 +24,7 @@ export function summarize(o) {
 }
 
 export function reportMarkdown(o, content) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = `${fmtDate()} (${getTimeZone()})`;
   const testers = [...new Set([...o.testers.map((t) => t.name), ...o.progress.map((p) => p.tester)])];
   const cell = (tester, id) => {
     const p = o.progress.find((x) => x.tester === tester && x.caseId === id);

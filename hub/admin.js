@@ -1,4 +1,4 @@
-import { $, store, esc, md, api, connectRelay, t, setLang, applyI18n, API } from './common.js';
+import { $, store, esc, md, api, connectRelay, t, setLang, applyI18n, API, fmtTime } from './common.js';
 
 const L = {
   en: {
@@ -81,7 +81,7 @@ function render() {
   $('#question-list').innerHTML =
     (openQ.length
       ? openQ.map((q) => `<form class="question" data-id="${esc(q.id)}">
-          <div class="q-head"><b>${esc(q.id)}</b> · ${esc(q.tester)} · <span class="muted">${esc(q.createdAt.slice(11, 16))}</span></div>
+          <div class="q-head"><b>${esc(q.id)}</b> · ${esc(q.tester)} · <span class="muted">${esc(fmtTime(q.createdAt, state.hub?.timezone, 'time'))}</span></div>
           <p class="q-text">${esc(q.question)}</p>
           <p class="muted">${esc(q.context)}</p>
           <div class="q-form">
@@ -111,7 +111,7 @@ function render() {
   $('#tester-list').innerHTML = d.testers
     .map((x) => `<li data-client="${esc(x.clientId)}" class="${state.conv === x.clientId ? 'active' : ''}">
       <span class="presence ${online.has(x.clientId) ? 'on' : 'off'}"></span><b>${esc(x.name)}</b>
-      <span class="muted">${x.messages} msg · ${esc(x.lastSeen.slice(5, 16).replace('T', ' '))}</span></li>`)
+      <span class="muted">${x.messages} msg · ${esc(fmtTime(x.lastSeen, state.hub?.timezone))}</span></li>`)
     .join('');
   if (!state.conv) $('#conversation').innerHTML = `<p class="muted">${l('pick')}</p>`;
 

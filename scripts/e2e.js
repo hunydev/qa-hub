@@ -172,6 +172,7 @@ test('API access is checked by role', async () => {
   const hub = await get('/api/hub', 'tester');
   assert.equal(hub.status, 200);
   assert.equal(hub.body.service.name, 'Huddle');
+  assert.equal(hub.body.timezone, 'Asia/Seoul', 'the display time zone is published to the hub');
   const asTesterPost = await fetch(`${API}/api/tickets`, { method: 'POST', headers: { ...as('tester'), 'content-type': 'application/json' }, body: '{"title":"x","reporter":"x"}' });
   assert.equal(asTesterPost.status, 403);
   assert.equal((await get('/api/questions', 'tester')).status, 403);

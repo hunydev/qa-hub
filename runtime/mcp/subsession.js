@@ -5,6 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { loadInstance } from '../lib/instance.js';
 import { controlClient } from '../lib/control.js';
+import { fmtDateTime } from '../lib/time.js';
 
 const CLIENT_ID = process.env.QA_CLIENT_ID;
 const TESTER = process.env.QA_TESTER;
@@ -153,7 +154,7 @@ const handlers = {
   },
   async get_ticket(a) {
     const t = await ctl.post('/tickets/get', a);
-    const comments = (t.comments ?? []).map((c) => `--- ${c.author ?? ''} ${String(c.createdAt ?? '').slice(0, 10)}\n${c.body}`).join('\n');
+    const comments = (t.comments ?? []).map((c) => `--- ${c.author ?? ''} ${fmtDateTime(c.createdAt)}\n${c.body}`).join('\n');
     return text(`${label(t)} [${t.state}] ${t.title}\n\n${t.body ?? ''}\n${comments}`);
   },
   async create_ticket(a) {
@@ -196,7 +197,7 @@ function invalidArgs(name, args) {
   return problems.length ? `Not done — fix the arguments and call ${name} again: ${problems.join('; ')}.` : null;
 }
 
-const server = new Server({ name: 'qa', version: '0.1.3' }, { capabilities: { tools: {} } });
+const server = new Server({ name: 'qa', version: '0.1.4' }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const h = handlers[req.params.name];

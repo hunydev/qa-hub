@@ -17,6 +17,7 @@ import { appendFile, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve } from 'node:path';
 import YAML from 'yaml';
 import { loadContent } from './content.js';
+import { fmtDate } from './time.js';
 
 const STOP = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were', 'not', 'but', 'you', 'can',
   'when', 'what', 'how', 'why', 'does', 'did', 'have', 'has', 'its', 'into', 'then', 'than', 'there', 'will', 'should']);
@@ -353,7 +354,7 @@ export function createKnowledge(inst) {
     };
     await appendFile(file,
       `\n## ${one(q.question)}\n\n` +
-      `- decision: **${decision}** (${decidedBy ?? 'agent'}, ${new Date().toISOString().slice(0, 10)}, ${q.id})\n` +
+      `- decision: **${decision}** (${decidedBy ?? 'agent'}, ${fmtDate()}, ${q.id})\n` +
       `- note: ${one(note) || '-'}\n` +
       (q.context ? `- context: ${one(q.context).slice(0, 600)}\n` : ''));
   }
@@ -396,7 +397,7 @@ export function createKnowledge(inst) {
     if (!existsSync(archive)) {
       await writeFile(archive, '# Promoted supervisor decisions\n\nMoved out of knowledge/decisions.md by `qa-hub knowledge promote`. Not searched by sub-sessions.\n');
     }
-    await appendFile(archive, `\n${e.raw}\n- promoted: ${to} (${new Date().toISOString().slice(0, 10)})\n`);
+    await appendFile(archive, `\n${e.raw}\n- promoted: ${to} (${fmtDate()})\n`);
     const rest = entries.filter((x) => x !== e).map((x) => x.raw);
     await writeFile(decisionsFile(), `${[head, ...rest].join('\n\n')}\n`);
     return { file: relative(inst.root, target).replace(/\\/g, '/'), text: body };
