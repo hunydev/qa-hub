@@ -1,4 +1,4 @@
-# qa-hub 설계 문서 (v0.1.1)
+# qa-hub 설계 문서 (v0.1.3)
 
 > 상태: v0.1 구현 완료 · 2026-11-28 · v0.1.1(이미지 첨부, 지식 베이스) 2026-11-29
 > 근거: Huddle 데모 구현과 실측(Claude Code CLI·데스크톱, Codex CLI 0.169)
@@ -314,6 +314,7 @@ interface Tracker {
 | `knowledge/known-issues.md` | 개발 에이전트 (3·6단계) | 의도된 동작과 이유, 이미 아는 버그와 티켓 번호 |
 | `knowledge/codemap.md` | 개발 에이전트 (3단계) | 영역별 화면 → 파일·함수, API 경로, 검증 위치, **화면 문구** |
 | `knowledge/decisions.md` | 런타임 (자동) | 감독의 답: 질문, 결정, 메모, 맥락 |
+| `knowledge/aliases.yml` | 개발 에이전트 (선택) | 같은 뜻의 말 묶음: 테스터가 쓰는 말과 명세·화면의 말 (`- [주말, 토요일, 일요일]`) |
 | spec · cases · guide · `content.context` 문서 | 기존 | 함께 색인 |
 
 - **검색 방식**: 로컬 BM25. 마크다운은 `##` 제목 단위로 나누고(긴 절은 1,200자 안팎에서 문단 단위로 자름), 케이스는 하나씩 한 덩어리.
@@ -321,8 +322,15 @@ interface Tracker {
 - **임베딩을 쓰지 않는 이유**: 에이전트 중립(D1)·로그인 비제공(D7) 원칙상 별도 API 키를 요구하지 않는다. 문서 규모(수십~수백 덩어리)에서는
   화면 문구·기능 이름이 겹치는 어휘 검색으로 충분하고, 결과를 판단하는 것은 서브 세션 모델이다.
 - **갱신**: `serve`가 검색할 때마다 파일 변경 시각을 보고 바뀌었으면 다시 색인한다. 재시작 필요 없음. 지식 파일은 Worker에 올리지 않는다.
-- **품질 확인**: `qa-hub knowledge search "테스터가 쓸 말"`로 상위 3개 안에 맞는 덩어리가 나오는지 본다. 안 나오면 제목에 테스터의 표현을 넣는다.
-- **회차 마감**: decisions.md의 확정된 규칙은 spec.md로, 고친 항목은 known-issues.md에서 뺀다. decisions.md의 맥락 줄은 제보를 인용하므로 커밋 전에 검토한다.
+- **동의어**: 질문에 `aliases.yml` 한 묶음의 말이 있으면, 같은 묶음의 다른 말로 쓰인 덩어리도 맞는 것으로 본다(점수 0.8배).
+  일치율(coverage)도 그만큼 올라가므로 "일요일에도 되나요?"가 "토요일(주말)" 결정과 이어진다. Huddle 예시: 0.53 → 0.63, "공휴일" 0.11 → 0.45.
+- **빈틈 기록**: 지식 베이스에 없는 테스터 **질문**에 코드나 명세로 답한 서브 세션은 `note_knowledge_gap`으로 질문과 답을 남긴다
+  (`state/knowledge-gaps.jsonl`, 이름 제거). 검색 점수만으로는 판단하지 않는다: 대화체 한국어는 맞는 FAQ가 1위여도 일치율이 0.2대로
+  낮고, 관련 없는 질문도 흔한 2-gram 때문에 0.4 가까이 나온다. 개발 에이전트는 `qa-hub knowledge gaps`로 FAQ 후보를 답과 함께 받는다.
+- **품질 확인**: `qa-hub knowledge search "테스터가 쓸 말"`로 상위 3개 안에 맞는 덩어리가 나오는지 본다. 안 나오면 제목에 테스터의 표현을 넣거나 동의어를 더한다.
+- **결정 옮기기**: `qa-hub knowledge promote <id> --to spec|faq|known-issues --text "…"`가 결정을 명세의 "QA 중 정한 규칙" 절,
+  FAQ, 알려진 동작 중 한 곳에 넣고 decisions.md에서 빼 `.qa-hub/decisions-archive.md`(색인 안 함)로 옮긴다. 명세로 옮기면 `publish`.
+- **회차 마감**: 남은 결정을 옮기고, 빈틈을 FAQ에 넣고, 고친 항목은 known-issues.md에서 뺀다. decisions.md와 archive의 맥락 줄은 제보를 인용하므로 커밋 전에 검토한다.
 
 ## 10. 설정 스키마 (`.qa-hub/qa-hub.config.json`)
 
@@ -377,6 +385,8 @@ interface Tracker {
 | `qa-hub hub deploy` | 에이전트 | 허브 앱 배포 (Pages 워크플로 또는 Cloudflare Pages) |
 | `qa-hub lint` / `publish` | 에이전트 | 콘텐츠 검사 / Worker에 올리기 |
 | `qa-hub knowledge search "…"` / `stats` | 에이전트 | 서브 세션이 찾을 내용 미리 보기 / 색인 현황 |
+| `qa-hub knowledge gaps [--clear]` | 감독 | 서브 세션이 코드로 답한 테스터 질문과 그 답 (FAQ 후보) |
+| `qa-hub knowledge decisions` / `promote <id> --to …` | 감독 | 쌓인 결정 보기 / 명세·FAQ·알려진 동작으로 옮기기 |
 | `qa-hub serve` | 에이전트 (백그라운드) | 중계 연결, 서브 세션 실행, 질문함 |
 | `qa-hub watch [--once] [--json]` | 감독 | 이벤트(질문, 새 티켓, 재확인 결과)를 한 줄씩 출력. `--once`는 첫 이벤트에서 종료 |
 | `qa-hub questions` / `answer <id> …` | 감독 | 질문함 보기 / 답하기 |
@@ -394,7 +404,7 @@ interface Tracker {
 | 서브 세션이 프로젝트 밖 파일·비밀값을 읽어 노출 | Claude: 허용 목록 + dontAsk. Codex: read-only로는 읽기 범위 제한이 안 됨 → **프로젝트에 비밀값을 두지 않는다** 전제, 별도 OS 사용자 실행 옵션 검토 (v0.2) |
 | 접근 코드 유출 | 기간마다 교체, 필요하면 Cloudflare Access |
 | 이미지 URL 유출 | 키를 아는 사람만 열 수 있지만 인증은 없음 → 민감한 화면이면 인증 다운로드로 전환 (설정) |
-| 지식 베이스에 민감 정보 | 지식 파일은 서브 세션(=테스터 응답)에 그대로 쓰인다. 비밀값·개인정보를 넣지 않는다. decisions.md는 테스터 이름을 남기지 않는다 |
+| 지식 베이스에 민감 정보 | 지식 파일은 서브 세션(=테스터 응답)에 그대로 쓰인다. 비밀값·개인정보를 넣지 않는다. decisions.md와 빈틈 기록은 테스터 이름을 남기지 않는다. 빈틈 기록은 `state/`(gitignore)에만 둔다 |
 | 비밀값 커밋 | 설정과 비밀값 분리, `state/` gitignore, `doctor`가 검사 |
 | 에이전트가 사람 대신 안전 확인 승인 | 가이드에 "로그인·폴더 신뢰·외부 리소스 생성은 사람이 한다" 명시 |
 

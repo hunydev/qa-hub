@@ -17,6 +17,7 @@ describe('sub-session MCP server', () => {
     '/tickets/create': () => ({ key: 'QA-7', title: '[QA] t' }),
     '/questions/ask': (b) => (b.force ? { id: 'q-new' } : { similar: [{ title: 'decisions › 주말', text: '- decision: **undecided**' }] }),
     '/knowledge/search': () => [],
+    '/knowledge/gap': () => ({ ok: true }),
   };
 
   before(async () => {
@@ -51,10 +52,10 @@ describe('sub-session MCP server', () => {
   const call = (name, args) => client.callTool({ name, arguments: args });
   const ticket = { title: '시간이 9시간 빠름', area: 'area:today', severity: 'severity:high', steps: '1. 14:00 예약', expected: '14:00', actual: '05:00' };
 
-  test('lists the seven tools, with the instance areas as an enum', async () => {
+  test('lists the tools serve allows, with the instance areas as an enum', async () => {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(),
-      ['ask_supervisor', 'comment_ticket', 'create_ticket', 'get_ticket', 'report_verification', 'search_knowledge', 'search_tickets']);
+    const { SUB_TOOLS } = await import('../../runtime/serve.js');
+    assert.deepEqual(tools.map((t) => t.name).sort(), [...SUB_TOOLS].sort());
     const area = tools.find((t) => t.name === 'create_ticket').inputSchema.properties.area;
     assert.ok(area.enum.includes('area:today') && area.enum.includes('area:other'));
   });
@@ -90,6 +91,14 @@ describe('sub-session MCP server', () => {
     assert.match(r1.content[0].text, /force: true/);
     const r2 = await call('ask_supervisor', { question: '주말 예약이 되나요?', context: '일요일은 다름', force: true });
     assert.match(r2.content[0].text, /Question q-new sent/);
+  });
+
+  test('a knowledge gap is sent with the connection identity', async () => {
+    const r = await call('note_knowledge_gap', { question: '두 개 동시에 예약되나요?', answer: '네', tester: '가짜' });
+    assert.match(r.content[0].text, /Noted for the FAQ/);
+    const sent = calls.findLast((c) => c.path === '/knowledge/gap').body;
+    assert.equal(sent.tester, '박테스터');
+    assert.equal((await call('note_knowledge_gap', { question: '두 개?' })).isError, true, 'answer is required');
   });
 
   test('an empty knowledge search tells the model what to do next', async () => {

@@ -12,14 +12,15 @@ import { join } from 'node:path';
 import { HARNESS, log, duration } from './lib/util.js';
 import { hubApi } from './lib/api.js';
 import { loadContent, renderSubsessionPrompt } from './lib/content.js';
-import { createKnowledge } from './lib/knowledge.js';
+import { createKnowledge, GOOD_COVERAGE } from './lib/knowledge.js';
 import { createRunner } from './runners/index.js';
 import { createTracker } from './trackers/index.js';
 import { ticketBody, headings } from './trackers/format.js';
 
-export const SUB_TOOLS = ['search_knowledge', 'search_tickets', 'get_ticket', 'create_ticket', 'comment_ticket', 'ask_supervisor', 'report_verification'];
+export const SUB_TOOLS = ['search_knowledge', 'search_tickets', 'get_ticket', 'create_ticket', 'comment_ticket', 'ask_supervisor',
+  'report_verification', 'note_knowledge_gap'];
 const TOOL_STATUS = {
-  Read: 'reading_code', Grep: 'reading_code', Glob: 'reading_code', search_knowledge: 'checking_docs',
+  Read: 'reading_code', Grep: 'reading_code', Glob: 'reading_code', search_knowledge: 'checking_docs', note_knowledge_gap: 'checking_docs',
   search_tickets: 'searching_tickets', get_ticket: 'searching_tickets',
   create_ticket: 'filing_ticket', comment_ticket: 'filing_ticket', report_verification: 'filing_ticket',
   ask_supervisor: 'asking_supervisor',
@@ -190,7 +191,7 @@ export async function serve(inst) {
 
   async function ask({ clientId, tester, question, context, force }) {
     if (!force) {
-      const similar = (await kb.search(question, { k: 3, sources: ['decisions'] })).filter((r) => r.coverage >= 0.5);
+      const similar = (await kb.search(question, { k: 3, sources: ['decisions'] })).filter((r) => r.coverage >= GOOD_COVERAGE);
       if (similar.length) return { similar };
     }
     const id = `q-${Date.now().toString(36)}${randomBytes(2).toString('hex')}`;
@@ -309,6 +310,12 @@ export async function serve(inst) {
   const routes = {
     'POST /status': (b) => (status(b.clientId, b.state), { ok: true }),
     'POST /knowledge/search': (b) => kb.search(b.query ?? '', { k: Math.min(Number(b.k) || 5, 10), sources: b.sources }),
+    // not an event (it would wake the supervisor for every miss): `qa-hub status` counts them, `knowledge gaps` lists them
+    'POST /knowledge/gap': async (b) => {
+      const ok = await kb.addGap({ question: b.question, answer: b.answer, foundIn: b.found_in, tester: b.tester });
+      if (ok) log(`[${b.tester}]   knowledge gap: ${String(b.question).slice(0, 80)}`);
+      return { ok };
+    },
     'POST /tickets/search': (b) => tracker.search(b.query ?? '', { includeClosed: b.include_closed }),
     'POST /tickets/get': (b) => tracker.get(b.key),
     'POST /tickets/create': createTicket,

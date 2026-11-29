@@ -37,7 +37,11 @@ Setup
   lint                           check spec / cases / guide / knowledge
   knowledge search "words" [--source faq,decisions] [--k 5]
                                  try what sub-sessions find in the knowledge base
-  knowledge stats                files and chunks in the knowledge base
+  knowledge stats                files, chunks and alias groups in the knowledge base
+  knowledge gaps [--clear]       tester questions sub-sessions had to answer from the code, with their answers — FAQ candidates
+  knowledge decisions            supervisor decisions collected so far (knowledge/decisions.md)
+  knowledge promote ID --to spec|faq|known-issues [--text "..."]
+                                 move a settled decision into the spec / FAQ / known issues
   publish                        upload hub content (guide, spec, areas, cases) to the Worker
 
 Running QA
@@ -84,14 +88,8 @@ async function main() {
       await hubApi(i).put('/api/hub', { ...content, publishedAt: new Date().toISOString() });
       return out(`published: ${content.cases.length} cases, ${content.areas.length} areas, spec ${content.spec.length} chars`);
     }
-    case 'knowledge': {
-      const kb = createKnowledge(await inst());
-      if (rest[0] === 'stats') return out(JSON.stringify(await kb.stats(), null, 2));
-      if (rest[0] !== 'search' || !rest[1]) die('usage: qa-hub knowledge search "words" [--source faq,decisions] [--k 5] | qa-hub knowledge stats');
-      const hits = await kb.search(rest.slice(1).join(' '), { k: Number(args.k) || 5, sources: args.source ? String(args.source).split(',') : undefined });
-      if (!hits.length) return out('no match');
-      return out(hits.map((h) => `── [${h.source}] ${h.title}  (${h.file})  score ${h.score} · coverage ${h.coverage}\n${h.text}`).join('\n\n'));
-    }
+    case 'knowledge':
+      return knowledge(rest);
     case 'infra':
       return infra(rest[0]);
     case 'hub':
@@ -124,7 +122,10 @@ async function main() {
     case 'status': {
       const i = await inst();
       const o = await overview(i);
-      return out(summarize(o));
+      out(summarize(o));
+      const gaps = await createKnowledge(i).gaps();
+      if (gaps.length) out(`Knowledge gaps: ${gaps.length} tester question(s) answered from the code — add them to the FAQ (qa-hub knowledge gaps)`);
+      return;
     }
     case 'ticket': {
       const [key, state] = rest;
@@ -320,6 +321,49 @@ jobs:
       - id: d
         uses: actions/deploy-pages@v4
 `;
+
+// ---------------- knowledge ----------------
+async function knowledge([sub, ...words]) {
+  const i = await inst();
+  const kb = createKnowledge(i);
+  switch (sub) {
+    case 'search': {
+      if (!words.length) die('usage: qa-hub knowledge search "words" [--source faq,decisions] [--k 5]');
+      const hits = await kb.search(words.join(' '), { k: Number(args.k) || 5, sources: args.source ? String(args.source).split(',') : undefined });
+      if (!hits.length) return out('no match');
+      return out(hits.map((h) => `── [${h.source}] ${h.title}  (${h.file})  score ${h.score} · coverage ${h.coverage}\n${h.text}`).join('\n\n'));
+    }
+    case 'stats':
+      return out(JSON.stringify(await kb.stats(), null, 2));
+    case 'gaps': {
+      if (args.clear) {
+        await kb.clearGaps();
+        return out('knowledge gaps cleared');
+      }
+      const list = await kb.gaps();
+      if (!list.length) return out('no gaps: sub-sessions found every tester question in the knowledge base');
+      out(`${list.length} tester question(s) the knowledge base could not answer (sub-sessions answered from the code).`);
+      out('Check each answer, add it to knowledge/faq.md (or the tester\'s words to aliases.yml), then: qa-hub knowledge gaps --clear\n');
+      return out(list.map((g) => `${String(g.count).padStart(3)}×  ${g.question}\n      answer: ${g.answer || '-'}${g.foundIn ? `\n      found in: ${g.foundIn}` : ''}`).join('\n'));
+    }
+    case 'decisions': {
+      const list = await kb.decisions();
+      if (!list.length) return out('no decisions in knowledge/decisions.md');
+      return out(list.map((d) => `${d.id}  ${d.date}  ${d.decision}  ${d.question}${d.note && d.note !== '-' ? `\n    note: ${d.note}` : ''}`).join('\n'));
+    }
+    case 'promote': {
+      const id = words[0];
+      if (!id || !args.to) die('usage: qa-hub knowledge promote <question id> --to spec|faq|known-issues [--text "the rule as it should read"]');
+      const r = await kb.promote(id, { to: args.to, text: args.text });
+      out(`${id} → ${r.file}: ${r.text}`);
+      out('removed from knowledge/decisions.md, kept in .qa-hub/decisions-archive.md');
+      if (args.to === 'spec') out('the spec changed: run "qa-hub publish" so testers see it');
+      return;
+    }
+    default:
+      die('usage: qa-hub knowledge search "words" | stats | gaps [--clear] | decisions | promote <id> --to spec|faq|known-issues [--text "..."]');
+  }
+}
 
 // ---------------- watch ----------------
 async function watch() {

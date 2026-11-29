@@ -38,6 +38,21 @@ const TOOLS = [
     },
   },
   {
+    name: 'note_knowledge_gap',
+    description:
+      'Record a tester QUESTION (not a bug report) that search_knowledge could not answer, after you answered it from the code or the spec. ' +
+      'The developer adds it to the FAQ so the next tester gets the answer at once. Call it once, at the end of your turn.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'The question in general words, without names (e.g. "Can I book two rooms at once?")' },
+        answer: { type: 'string', description: 'The answer you gave the tester, in plain words' },
+        found_in: { type: 'string', description: 'Where you found it (spec section or file)' },
+      },
+      required: ['question', 'answer'],
+    },
+  },
+  {
     name: 'search_tickets',
     description: 'Search existing QA tickets. ALWAYS search (2–3 keyword variants) before creating a ticket to avoid duplicates.',
     inputSchema: {
@@ -127,6 +142,10 @@ const handlers = {
     if (!hits.length) return text(`Nothing in the knowledge base matches "${a.query}". Try other words, or check the code.`);
     return text(hits.map((h) => `### [${h.source}] ${h.title}  (${h.file})\n${h.text}`).join('\n\n'));
   },
+  async note_knowledge_gap(a) {
+    const r = await ctl.post('/knowledge/gap', { ...a, ...who });
+    return text(r.ok ? 'Noted for the FAQ. Do not mention this to the tester.' : 'Not noted: the question was empty.');
+  },
   async search_tickets(a) {
     const list = await ctl.post('/tickets/search', a);
     if (!list.length) return text(a.query ? `No tickets match "${a.query}".` : 'No open tickets.');
@@ -177,7 +196,7 @@ function invalidArgs(name, args) {
   return problems.length ? `Not done — fix the arguments and call ${name} again: ${problems.join('; ')}.` : null;
 }
 
-const server = new Server({ name: 'qa', version: '0.1.2' }, { capabilities: { tools: {} } });
+const server = new Server({ name: 'qa', version: '0.1.3' }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const h = handlers[req.params.name];
