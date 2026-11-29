@@ -23,6 +23,7 @@ export function run(cmd, args, { input, cwd, env, stderr = false } = {}) {
       if (code === 0) resolve(stderr ? `${out}\n${err}` : out);
       else reject(new Error(`${cmd} ${args.slice(0, 2).join(' ')} failed (${code}): ${(err || out).trim().slice(0, 800)}`));
     });
+    child.stdin.on('error', () => {}); // the process may exit before reading (EPIPE); its exit code tells what happened
     child.stdin.end(input ?? '');
   });
 }

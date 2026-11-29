@@ -56,6 +56,8 @@ Running QA
   status                         overview for the developer (incl. sub-session usage today)
   usage [--days 7] [--json]      sub-session turns, time, cost and failures per day and per tester
   ticket KEY STATE [--note "..."]   STATE: fix-ready | closed | open | reopened  (fix-ready asks the reporter to re-verify)
+  fixes                          fixes detected from commits ("fixes QA-3") / closed issues, held for a deploy
+  deployed [--note "v1.2.3"]     the held fixes are on the test target: ask their reporters to re-check
   report [--out FILE]            end-of-QA report (markdown)
   export [--format csv|md]       export tickets
 
@@ -132,6 +134,15 @@ async function main() {
       const gaps = await createKnowledge(i).gaps();
       if (gaps.length) out(`Knowledge gaps: ${gaps.length} tester question(s) answered from the code — add them to the FAQ (qa-hub knowledge gaps)`);
       return;
+    }
+    case 'fixes': {
+      const list = await (await controlClient(await inst())).get('/fixes');
+      if (!list.length) return out('no held fixes (reverify.on = "merge" asks right away; see qa-hub watch for FIX DETECTED)');
+      return out(list.map((p) => `${p.key}  ${p.source}  (${p.at.slice(0, 16)})`).join('\n'));
+    }
+    case 'deployed': {
+      const { released } = await (await controlClient(await inst())).post('/fixes/release', { note: args.note });
+      return out(released.length ? `asked to re-check: ${released.map((p) => p.key).join(', ')}` : 'no held fixes');
     }
     case 'usage': {
       const i = await inst();

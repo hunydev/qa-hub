@@ -88,6 +88,7 @@ export function claudeRunner(opts) {
           }
           else reject(new Error(`claude exited ${code}: ${String(final?.result ?? stderr).slice(0, 500)}`));
         });
+        child.stdin.on('error', () => {}); // EPIPE if the CLI exits early; the close handler reports it
         child.stdin.end(message);
       });
     },

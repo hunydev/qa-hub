@@ -19,6 +19,7 @@ import { ticketBody, headings } from './trackers/format.js';
 import { readTurns, summarize, byDay, overBudget, liveConfig } from './lib/metrics.js';
 import { fmtDate } from './lib/time.js';
 import { CONFIG_FILE } from './lib/instance.js';
+import { createFixWatch } from './lib/fixwatch.js';
 
 export const SUB_TOOLS = ['search_knowledge', 'search_tickets', 'get_ticket', 'create_ticket', 'comment_ticket', 'ask_supervisor',
   'report_verification', 'note_knowledge_gap'];
@@ -347,6 +348,14 @@ export async function serve(inst) {
     return { ok: true };
   }
 
+  // ---------------- fix → re-verify (commits / closed issues) ----------------
+  const reverify = () => ({ on: 'merge', interval: '1m', ...(config().reverify ?? {}) });
+  const fixes = createFixWatch({ inst, api, tracker, reverify, setTicketState, emit, log });
+  (async function watchFixes() {
+    await fixes.tick().catch((e) => log('fix watch failed:', e.message));
+    setTimeout(watchFixes, Math.max(2000, duration(reverify().interval, 60000)));
+  })();
+
   // ---------------- control API ----------------
   const token = randomBytes(24).toString('hex');
   const port = cfg.local?.controlPort ?? 4700;
@@ -393,6 +402,8 @@ export async function serve(inst) {
     },
     'GET /overview': () => api.get('/api/admin/overview'),
     'GET /info': () => ({ runner: runner.id, tracker: tracker.id, relay: ws?.readyState === 1, pending: pending.size, seq, boot }),
+    'GET /fixes': () => fixes.pending(),
+    'POST /fixes/release': async (b) => ({ released: await fixes.release(b.note) }),
     'GET /metrics': () => ({ today: today(), days: byDay(readTurns(turnsFile), 14), running, queued: waiters.length, maxConcurrent: max, budget: budget() }),
   };
 

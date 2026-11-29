@@ -18,6 +18,10 @@ export function describe(e) {
       return `RE-VERIFIED ${e.key} by ${e.reporter}: ${e.fixed ? 'fixed ✔' : 'still failing ✘ (reopened)'}`;
     case 'ticket_state':
       return `TICKET ${e.key} → ${e.state}`;
+    case 'fix_detected':
+      return e.held
+        ? `FIX DETECTED ${e.key} (${e.source}) — held: run "qa-hub deployed" once it is on the test target`
+        : `FIX DETECTED ${e.key} (${e.source}) — the reporter is asked to re-check`;
     case 'turn_failed':
       return `SUB-SESSION FAILED for ${e.tester ?? '?'}: ${e.error} — check the runner login / qa-hub doctor (repeats are muted for 10 min)`;
     case 'slow':
