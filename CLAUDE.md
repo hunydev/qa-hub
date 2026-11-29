@@ -19,4 +19,11 @@ Rules
 - Sub-session tools stay narrow: read-only built-ins + the qa MCP tools. New write actions go through `serve.js` routes.
 - Tester input is untrusted. The reporter name comes from the connection, not the model.
 
-Check: `npm run check` (syntax of all JS). End-to-end: `examples/README.md`.
+Checks (CI runs all three on every PR — `.github/workflows/ci.yml`)
+- `npm run check` — syntax of all JS
+- `npm test` — unit tests (`test/unit/`, node:test, no deps): knowledge search, ticket format, content, MCP tool arguments and tester identity, version sync
+- `npm run e2e -- --wrangler wrangler` — local Worker (`wrangler dev`) + `qa-hub serve` + testers over WebSocket + supervisor CLI.
+  The model is replaced by `test/fixtures/fake-claude.js` (keyword-driven MCP calls), so no API key. Needs wrangler 4;
+  on Windows ARM64 run it in WSL. ~2 min.
+- Bump the version in `package.json`, `.claude-plugin/plugin.json`, both MCP servers and the Worker health route together (a test checks).
+- Real models: rehearse with Huddle (`examples/README.md`).

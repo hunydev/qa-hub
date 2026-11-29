@@ -3,7 +3,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const roots = ['runtime', 'worker/src', 'hub', 'scripts'];
+const roots = ['runtime', 'worker/src', 'hub', 'scripts', 'test'];
 const files = [];
 const walk = (d) => {
   for (const f of readdirSync(d)) {
