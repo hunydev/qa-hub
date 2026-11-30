@@ -58,6 +58,12 @@ function showTab(name) {
   });
   $$('.work [data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== name));
   $('.work').scrollTop = 0;
+  if (name === 'guide') {
+    // first visit: "Start testing"; opened again while testing: "Back to cases", so it does not look like a restart
+    const done = $('#guide-done');
+    done.dataset.i18n = store.get(guideKey()) ? 'backToCases' : 'startTesting';
+    done.textContent = t(done.dataset.i18n);
+  }
 }
 $('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
