@@ -3,7 +3,7 @@
 **AI takes the reports from your human testers and turns them into bug tickets.**
 Testers try your app and say in a chat what looks wrong. Finding the cause and writing the ticket is the AI's job.
 
-[한국어](README.ko.md)
+[한국어](README.ko.md) · [Project site](https://hunydev.github.io/qa-hub/)
 
 ## When you'd use it
 
@@ -96,4 +96,4 @@ Full results: [evals/](evals/README.md).
 - [Design notes](docs/design.md) (Korean)
 - [Instructions for the agent](AGENTS.md), [step-by-step guide](guide/)
 
-Status: v0.1.10, early. MIT license.
+Status: v0.1.12, early. MIT license.

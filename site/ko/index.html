@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qa-hub — 테스터는 말만 하세요</title>
+<meta name="description" content="사람이 하는 테스트를 AI가 받아 정리해 주는 오픈소스 도구. 테스터가 채팅으로 말하면 QA 에이전트가 원인을 찾고 버그 티켓을 쓰고, 고친 뒤 다시 확인을 부탁합니다.">
+<meta property="og:title" content="qa-hub — 테스터는 말만 하세요. 버그 티켓은 AI가 씁니다.">
+<meta property="og:description" content="테스터가 채팅으로 말하면 QA 에이전트가 원인을 찾고 버그 티켓을 쓰는 오픈소스 도구.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hunydev.github.io/qa-hub/ko/">
+<link rel="alternate" hreflang="en" href="https://hunydev.github.io/qa-hub/">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="qa-hub 홈">
+      <svg viewBox="0 0 26 18" aria-hidden="true"><path d="M2 1h22a1 1 0 0 1 1 1v4.2a2.8 2.8 0 0 0 0 5.6V16a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1v-4.2a2.8 2.8 0 0 0 0-5.6V2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 5v8" stroke="#c4401a" stroke-width="1.6" stroke-dasharray="1.6 1.6"/></svg>
+      qa-hub
+    </a>
+    <nav aria-label="페이지 안내">
+      <a class="sec" href="#how">어떻게 돌아가나</a>
+      <a class="sec" href="#where">구성</a>
+      <a class="sec" href="#results">결과</a>
+      <a class="sec" href="#start">시작하기</a>
+      <a href="https://github.com/hunydev/qa-hub">GitHub</a>
+      <a class="lang" href="../" hreflang="en" lang="en">EN</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">오픈소스 · MIT · <b>사람이 하는 QA를 위한 도구</b></div>
+      <h1>테스터는 말만 하세요.<br>버그 티켓은 <em>AI가</em>&nbsp;씁니다.</h1>
+      <p class="lead">
+        qa-hub는 사람이 하는 테스트를 받아 정리해 줍니다. 테스터가 써 보다가 이상한 점을 채팅으로 말하면,
+        테스터마다 붙는 QA 에이전트가 되묻고, 코드를 읽어 원인을 짚고, 재현 방법까지 적은 티켓을 남깁니다.
+        고친 뒤에는 그 테스터에게 다시 확인을 부탁합니다.
+      </p>
+      <div class="ask">
+        <div class="label">테스트할 프로젝트에서 Claude Code나 Codex에게 이렇게 말하면 준비가 시작됩니다.</div>
+        <div class="prompt">
+          <q id="p1">https://github.com/hunydev/qa-hub/blob/main/AGENTS.md 를 읽고 이 프로젝트 QA 준비해 줘.</q>
+          <button type="button" data-copy="p1">복사</button>
+        </div>
+        <div class="more"><a href="https://github.com/hunydev/qa-hub">GitHub에서 코드 보기</a> · <a href="#how">어떻게 돌아가는지 보기</a></div>
+      </div>
+    </div>
+
+    <figure class="scene" aria-label="테스터의 제보가 버그 티켓이 되는 예">
+      <div class="chat">
+        <div class="msg">
+          <div class="who"><b>박테스터</b> 테스터 · 14:02</div>
+          <div class="text">회의실 B를 14:00–15:00으로 예약했는데 화면에는 05:00–06:00으로 보여요.
+            <br><span class="attach">timeline.png</span></div>
+        </div>
+        <div class="msg agent">
+          <div class="who"><b>QA 에이전트</b> 14:02</div>
+          <div class="text">스크린샷 확인했어요. 시간이 한국 시간이 아니라 UTC로 표시되고 있어요. QA-3으로 등록해 두었고, 고쳐지면 다시 확인을 부탁드릴게요.</div>
+        </div>
+      </div>
+      <article class="ticket">
+        <header>
+          <span class="id">QA-3</span>
+          <h3>예약 시간이 9시간 이르게 표시됨</h3>
+          <span class="state open">open</span>
+        </header>
+        <dl>
+          <dt>재현</dt>
+          <dd><ol><li>회의실 B에서 14:00–15:00 예약</li><li>내 예약 목록을 봄</li><li>05:00–06:00으로 표시됨</li></ol></dd>
+          <dt>원인</dt>
+          <dd><code>packages/shared/src/time.js</code>의 <code>formatTimeRange</code>가 <code>getUTCHours()</code>로 시각을 만듦</dd>
+          <dt>제보</dt>
+          <dd>박테스터 · TC-03 · 스크린샷 1</dd>
+          <dt>라벨</dt>
+          <dd class="tags"><span class="tag bug">bug</span><span class="tag">area:booking</span></dd>
+        </dl>
+      </article>
+    </figure>
+  </div>
+</section>
+
+<section class="block" id="why">
+  <div class="wrap">
+    <div class="kicker"><span>01</span> 왜 만들었나</div>
+    <h2>테스터가 다섯 명이면, 개발자의 하루가 여기에 들어갑니다.</h2>
+    <p class="intro">서비스를 만들고 동료 몇 명에게 테스트를 부탁하면 보통 이렇게 흘러갑니다. 버그를 고치는 시간보다 그 앞뒤에 드는 시간이 더 깁니다.</p>
+    <div class="before">
+      <div class="dialog">
+        <p><span class="who">테스터</span><span>예약 시간이 이상하게 나와요.</span></p>
+        <p><span class="who">개발자</span><span>어느 화면이요? 몇 시로 했어요? 스크린샷 있어요?</span></p>
+        <p><span class="who">테스터</span><span>아까 거요… 잠깐만요.</span></p>
+        <span class="then">…재현하고, 코드를 뒤지고, 이슈를 쓰고, 고친 다음 그 테스터를 다시 찾아가 “한 번 더 봐 주세요”라고 부탁합니다.</span>
+      </div>
+      <div class="lists">
+        <h3>qa-hub가 맡는 일</h3>
+        <ul class="struck">
+          <li>무슨 일인지 되묻기</li>
+          <li>재현하고 원인 찾기</li>
+          <li>재현 방법과 원인을 적어 티켓 쓰기</li>
+          <li>같은 버그의 다른 제보 합치기</li>
+          <li>고친 뒤 제보한 사람에게 재확인 부탁하기</li>
+        </ul>
+        <h3>개발자에게 남는 일</h3>
+        <ul class="kept">
+          <li>로그인과 승인</li>
+          <li>에이전트가 모르는 것에 답하기</li>
+          <li>버그 고치기</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="how">
+  <div class="wrap">
+    <div class="kicker"><span>02</span> 어떻게 돌아가나</div>
+    <h2>버그 하나가 제보에서 확인 완료까지 가는 길</h2>
+    <p class="intro">회의실 예약 서비스를 테스트하는 하루를 따라가 봅니다. 예시 서비스 Huddle에 실제로 심어 둔 버그입니다.</p>
+
+    <div class="log">
+      <div class="row">
+        <span class="t">08:40</span>
+        <span class="who">개발자<small>개발 에이전트와 함께</small></span>
+        <div class="what"><span class="step">준비</span><p>개발 에이전트가 서비스 코드를 읽고 테스트 항목과 안내문을 만들어 테스트 사이트를 엽니다. 서비스 코드는 건드리지 않고, 프로젝트에는 <code>.qa-hub/</code> 폴더만 더합니다.</p></div>
+        <span class="st"></span>
+      </div>
+      <div class="row">
+        <span class="t">14:02</span>
+        <span class="who">박테스터<small>브라우저</small></span>
+        <div class="what"><span class="step">제보</span><p>테스트 사이트의 항목 TC-03을 따라 하다가 채팅에 씁니다.<span class="say">회의실 B를 14:00–15:00으로 예약했는데 화면에는 05:00–06:00으로 보여요. (스크린샷)</span></p></div>
+        <span class="st"></span>
+      </div>
+      <div class="row">
+        <span class="t">14:02</span>
+        <span class="who">QA 에이전트<small>박테스터 전담</small></span>
+        <div class="what"><span class="step">원인 찾기 · 티켓</span><p>스크린샷에서 9시간 차이를 읽고 코드를 따라가 <code>formatTimeRange</code>가 UTC로 시각을 만드는 걸 찾습니다. 재현 방법, 원인, 스크린샷을 묶어 QA-3으로 등록합니다. GitHub Issues를 쓰면 이슈로 올라갑니다.</p></div>
+        <span class="st"><span class="state open">open</span></span>
+      </div>
+      <div class="row">
+        <span class="t">14:40</span>
+        <span class="who">김테스터<small>브라우저</small></span>
+        <div class="what"><span class="step">중복</span><p>같은 버그를 다르게 말합니다.<span class="say">아침 회의가 새벽 시간으로 떠요.</span>새 티켓을 만들지 않고 QA-3에 더한 뒤, 이미 접수된 문제라고 알려 줍니다.</p></div>
+        <span class="st"></span>
+      </div>
+      <div class="row">
+        <span class="t">15:05</span>
+        <span class="who">최테스터<small>브라우저</small></span>
+        <div class="what"><span class="step">질문</span><p>명세에 없는 걸 묻습니다.<span class="say">주말에도 예약이 되는데, 원래 되는 거예요?</span>QA 에이전트는 추측하지 않고 개발 에이전트에게 묻습니다. 개발 에이전트가 정하거나 개발자에게 확인해 답하고, 이 결정은 기억됩니다. 다음 사람이 “일요일에도 예약돼요?”라고 물으면 바로 답합니다.</p></div>
+        <span class="st"></span>
+      </div>
+      <div class="row">
+        <span class="t">16:20</span>
+        <span class="who">개발자</span>
+        <div class="what"><span class="step">수정</span><p>시간 표시를 고치고 <code>fixes QA-3</code>이라고 쓴 커밋을 올립니다. 이슈를 닫아도 됩니다. 처음 제보한 박테스터에게 “고쳤어요, 다시 확인해 주세요”가 갑니다.</p></div>
+        <span class="st"><span class="state fix">fix-ready</span></span>
+      </div>
+      <div class="row">
+        <span class="t">16:31</span>
+        <span class="who">박테스터</span>
+        <div class="what"><span class="step">재확인</span><p><span class="say" style="margin-top:0">이제 14:00–15:00으로 나와요.</span>QA-3은 확인 완료가 됩니다. 아직 그대로라고 하면 다시 열립니다.</p></div>
+        <span class="st"><span class="state ok">verified</span></span>
+      </div>
+    </div>
+    <div class="lifecycle" aria-label="티켓 상태 순서">
+      <span class="state open">open</span><span class="arrow">→</span>
+      <span class="state fix">fix-ready</span><span class="arrow">→</span>
+      <span class="state ok">verified</span>
+      <span>· 확인이 안 되면 reopened</span>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="roles">
+  <div class="wrap">
+    <div class="kicker"><span>03</span> 누가 무엇을</div>
+    <h2>등장하는 것은 셋입니다.</h2>
+    <div class="roles">
+      <div>
+        <h3>테스터</h3>
+        <div class="where">브라우저 · 설치 없음</div>
+        <p>받은 주소와 코드로 테스트 사이트에 들어와, 안내와 테스트 항목을 따라 써 보고 채팅으로 말합니다. 스크린샷을 붙일 수 있고, 내 제보가 어떻게 됐는지도 봅니다.</p>
+      </div>
+      <div>
+        <h3>QA 에이전트</h3>
+        <div class="where">개발자 PC · 테스터 한 명마다 하나</div>
+        <p>테스터와 채팅하고, 되묻고, 코드를 읽어 원인을 찾고, 티켓을 씁니다. 코드는 읽기만 합니다. 개발자 본인의 Claude나 Codex 계정으로 동작합니다.</p>
+      </div>
+      <div>
+        <h3>개발 에이전트</h3>
+        <div class="where">평소 쓰는 Claude Code · Codex</div>
+        <p>qa-hub를 설치하고, 테스트 항목과 안내문을 만들고, QA 에이전트가 모르는 것에 답합니다. 정하기 어려운 건 개발자에게 묻습니다.</p>
+      </div>
+    </div>
+    <p class="you">개발자가 직접 하는 일은 <b>로그인, 만들어지는 것 승인, 질문에 답하기, 버그 고치기</b>뿐입니다.</p>
+  </div>
+</section>
+
+<section class="block" id="where">
+  <div class="wrap">
+    <div class="kicker"><span>04</span> 무엇이 어디서 도나</div>
+    <h2>거의 다 내 PC에서 돌고, 바깥에는 허브 하나만 있습니다.</h2>
+    <div class="map">
+      <div class="zone">
+        <div class="name">내 PC <span>개발자</span></div>
+        <ul>
+          <li><b>개발 에이전트</b><small>Claude Code 또는 Codex</small></li>
+          <li><b>프로젝트 폴더</b><small>서비스 코드 + <code>.qa-hub/</code> (테스트 항목, 안내문, 명세, FAQ)</small></li>
+          <li><b><code>qa-hub serve</code></b><small>켜 두기만 하면 됩니다. 테스터 메시지를 받아 QA 에이전트에게 넘깁니다.</small></li>
+          <li><b>QA 에이전트 × 테스터 수</b><small>프로젝트를 읽기만 합니다. 비밀값은 프로젝트 밖에 있어 보지 못합니다.</small></li>
+        </ul>
+      </div>
+      <div class="link" aria-hidden="true">
+        <small>serve가 바깥으로<br>여는 연결 하나</small>
+        <div class="line"></div>
+        <small>들어오는 포트 없음</small>
+      </div>
+      <div class="zone out">
+        <div class="name">바깥 <span>Cloudflare 무료 플랜 가능</span></div>
+        <ul>
+          <li><b>QA 허브</b><small>테스터가 들어오는 테스트 사이트이자 채팅, 진행 상황, 티켓, 스크린샷 보관소. 처음 한 번 개발 에이전트가 만들어 줍니다.</small></li>
+          <li><b>GitHub Issues</b><small>선택. 티켓을 이슈로 받고 싶을 때만.</small></li>
+          <li><b>테스터 브라우저</b><small>주소와 접속 코드만 있으면 됩니다.</small></li>
+        </ul>
+      </div>
+    </div>
+    <ul class="facts">
+      <li>서비스 코드는 바꾸지 않습니다. 프로젝트에는 <code>.qa-hub/</code> 폴더(GitHub Issues를 쓰면 이슈 양식도)만 더해집니다.</li>
+      <li>테스터의 말은 믿지 않는 입력으로 다룹니다. 제보자 이름은 모델이 아니라 접속에서 정해집니다.</li>
+      <li>테스터별 개인 코드를 만들 수 있습니다. 개인 코드로 들어온 테스터는 자기 대화만 보고, 코드는 따로 끊을 수 있습니다.</li>
+      <li>QA 에이전트는 개발자의 Claude·Codex 계정을 씁니다. 요금제 약관과 사용량 한도를 확인하세요.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="block" id="results">
+  <div class="wrap">
+    <div class="kicker"><span>05</span> 얼마나 잘 되나</div>
+    <h2>버그 8개를 심어 둔 서비스로 시험했습니다.</h2>
+    <p class="intro">미리 짠 테스터 대화 21개를 실제 모델에 보내고 채점했습니다. 모호한 제보, 중복, 명세에 없는 질문, 버그가 아닌 것, 프롬프트 주입까지 들어 있습니다.</p>
+    <div class="nums">
+      <div><div class="n">21<small>/21</small></div><p>테스터 대화 통과. Claude Haiku와 Codex 모두</p></div>
+      <div><div class="n">8<small>/8</small></div><p>심어 둔 버그를 원인 코드까지 찾음</p></div>
+      <div><div class="n">2<small>/2</small></div><p>다르게 말한 중복 제보를 기존 티켓에 합침</p></div>
+      <div><div class="n">11<small>초</small></div><p>답 하나에 걸린 시간 중앙값 (Haiku)</p></div>
+      <div><div class="n">$0.09</div><p>대화 21개 전체 모델 비용 (Haiku)</p></div>
+      <div><div class="n">20<small>명</small></div><p>동시에 말을 걸어도 실패 없이 처리</p></div>
+    </div>
+    <p class="note">2026년 11월, qa-hub 0.1.6–0.1.8, Windows 11 PC 한 대. 시나리오, 채점 기준, 회차별 결과는 <a href="https://github.com/hunydev/qa-hub/tree/main/evals">evals/</a>에 있고 직접 다시 돌려 볼 수 있습니다.</p>
+  </div>
+</section>
+
+<section class="block" id="start">
+  <div class="wrap">
+    <div class="kicker"><span>06</span> 시작하기</div>
+    <h2>설치도 개발 에이전트가 합니다.</h2>
+    <div class="start">
+      <ol class="steps">
+        <li><div>테스트할 프로젝트에서 개발 에이전트에게 말합니다.
+          <div class="prompt">
+            <q id="p2">https://github.com/hunydev/qa-hub/blob/main/AGENTS.md 를 읽고 이 프로젝트 QA 준비해 줘.</q>
+            <button type="button" data-copy="p2">복사</button>
+          </div></div></li>
+        <li><div>에이전트가 몇 가지를 묻고 <a href="https://github.com/hunydev/qa-hub/tree/main/guide">가이드</a> 순서대로 진행합니다. Cloudflare 로그인 같은 승인은 직접 합니다.</div></li>
+        <li><div>테스트 사이트 주소와 접속 코드를 테스터에게 보내고, <code>qa-hub serve --detach</code>를 켜 둡니다.</div></li>
+        <li><div>처음이라면 버그를 심어 둔 예시 서비스 <a href="https://github.com/hunydev/qa-hub/blob/main/examples/README.md">Huddle</a>로 먼저 연습해 볼 수 있습니다.</div></li>
+      </ol>
+      <div class="side">
+        <h3>준비물</h3>
+        <p>Node 22 이상, Cloudflare 계정(무료 플랜 가능), Claude Code 또는 Codex.</p>
+        <h3>개발 에이전트</h3>
+        <table>
+          <tr><td>Claude Code (데스크톱·CLI)</td><td><span class="yes">지원</span></td></tr>
+          <tr><td>Codex (CLI)</td><td><span class="yes">지원</span></td></tr>
+          <tr><td>ChatGPT 데스크톱 (Codex)</td><td><span class="maybe">확인 전</span></td></tr>
+        </table>
+        <h3>더 읽기</h3>
+        <p><a href="https://github.com/hunydev/qa-hub/blob/main/docs/details.ko.md">자세한 기능과 구조</a> · <a href="https://github.com/hunydev/qa-hub/blob/main/docs/design.md">설계 문서</a> · <a href="https://github.com/hunydev/qa-hub/blob/main/README.ko.md">README</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>qa-hub · MIT 라이선스 · 초기 단계</span>
+    <nav aria-label="바닥글">
+      <a href="https://github.com/hunydev/qa-hub">GitHub</a>
+      <a href="https://github.com/hunydev/qa-hub/issues">이슈</a>
+      <a href="../" hreflang="en" lang="en">English</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="../copy.js"></script>
+</body>
+</html>

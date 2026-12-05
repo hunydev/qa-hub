@@ -3,7 +3,7 @@
 **사람이 하는 테스트를 AI가 받아 정리해 주는 도구입니다.**
 테스터는 써 보고 이상한 점을 채팅으로 말하기만 하면 됩니다. 원인 찾기와 버그 티켓 작성은 AI가 합니다.
 
-[English](README.md)
+[English](README.md) · [소개 페이지](https://hunydev.github.io/qa-hub/ko/)
 
 ## 이런 때 씁니다
 
@@ -96,4 +96,4 @@ QA 에이전트는 개발자 본인의 Claude 또는 Codex 계정으로 동작�
 - [설계 문서](docs/design.md)
 - [에이전트용 안내](AGENTS.md), [단계별 가이드](guide/)
 
-상태: v0.1.10, 초기 단계. MIT 라이선스.
+상태: v0.1.12, 초기 단계. MIT 라이선스.
