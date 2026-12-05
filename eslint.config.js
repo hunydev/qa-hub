@@ -15,7 +15,7 @@ export default [
       'prefer-const': ['error', { destructuring: 'all' }],
     },
   },
-  { files: ['hub/**/*.js'], languageOptions: { globals: { ...globals.browser } } },
+  { files: ['hub/**/*.js', 'site/**/*.js'], languageOptions: { globals: { ...globals.browser } } },
   // Cloudflare Workers: web APIs plus the runtime's own modules
   { files: ['worker/src/**/*.js'], languageOptions: { globals: { ...globals.serviceworker, WebSocketPair: 'readonly', WebSocketRequestResponsePair: 'readonly' } } },
 ];

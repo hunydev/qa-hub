@@ -12,6 +12,8 @@
 - `hub/` — static hub app (tester `index.html` + developer `admin.html`), no build, no deps. `config.js` is generated per instance.
 - `templates/instance/` — what `qa-hub init` copies. `examples/huddle/` — rehearsal project with its `.qa-hub/`.
 - `docs/design.md` — design (Korean).
+- `site/` — the project site (en at `/`, ko at `/ko/`), static, deployed to GitHub Pages by `.github/workflows/pages.yml`
+  on a push to main. Keep its claims in step with the README (numbers from `evals/README.md`).
 
 Rules
 - Nothing service-specific in harness code; everything comes from the instance (`.qa-hub/`).

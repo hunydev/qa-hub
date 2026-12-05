@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qa-hub — testers talk, AI files the bug</title>
+<meta name="description" content="Open-source tool that takes reports from your human testers. A tester says in a chat what looks wrong; a QA agent finds the cause in your code, files the bug ticket, and asks that tester to re-check after the fix.">
+<meta property="og:title" content="qa-hub — your testers talk. AI files the bug.">
+<meta property="og:description" content="A tester says what looks wrong; a QA agent finds the cause and files the ticket. Open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hunydev.github.io/qa-hub/">
+<link rel="alternate" hreflang="ko" href="https://hunydev.github.io/qa-hub/ko/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="qa-hub home">
+      <svg viewBox="0 0 26 18" aria-hidden="true"><path d="M2 1h22a1 1 0 0 1 1 1v4.2a2.8 2.8 0 0 0 0 5.6V16a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1v-4.2a2.8 2.8 0 0 0 0-5.6V2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 5v8" stroke="#c4401a" stroke-width="1.6" stroke-dasharray="1.6 1.6"/></svg>
+      qa-hub
+    </a>
+    <nav aria-label="Sections">
+      <a class="sec" href="#how">How it works</a>
+      <a class="sec" href="#where">What runs where</a>
+      <a class="sec" href="#results">Results</a>
+      <a class="sec" href="#start">Get started</a>
+      <a href="https://github.com/hunydev/qa-hub">GitHub</a>
+      <a class="lang" href="ko/" hreflang="ko" lang="ko">한국어</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Open source · MIT · <b>for QA done by people</b></div>
+      <h1>Your testers just talk.<br><em>AI</em> files the&nbsp;bug.</h1>
+      <p class="lead">
+        qa-hub takes the reports from the people testing your app. A tester tries it and says in a chat what looks wrong.
+        A QA agent, one per tester, asks what it needs, reads your code to find the cause, and files a ticket with the
+        steps to reproduce. After the fix, it asks that same tester to check again.
+      </p>
+      <div class="ask">
+        <div class="label">In the project you want tested, say this to Claude Code or Codex to set it up:</div>
+        <div class="prompt">
+          <q id="p1">Read https://github.com/hunydev/qa-hub/blob/main/AGENTS.md and set up QA for this project.</q>
+          <button type="button" data-copy="p1">Copy</button>
+        </div>
+        <div class="more"><a href="https://github.com/hunydev/qa-hub">See the code on GitHub</a> · <a href="#how">See how it works</a></div>
+      </div>
+    </div>
+
+    <figure class="scene" aria-label="A tester's report becoming a bug ticket">
+      <div class="chat">
+        <div class="msg">
+          <div class="who"><b>Park</b> tester · 14:02</div>
+          <div class="text">I booked room B for 14:00–15:00 but the screen says 05:00–06:00.
+            <br><span class="attach">timeline.png</span></div>
+        </div>
+        <div class="msg agent">
+          <div class="who"><b>QA agent</b> 14:02</div>
+          <div class="text">Got the screenshot. Times are shown in UTC instead of Korea time. I filed it as QA-3 and will ask you to check again once it's fixed.</div>
+        </div>
+      </div>
+      <article class="ticket">
+        <header>
+          <span class="id">QA-3</span>
+          <h3>Booking times shown 9 hours early</h3>
+          <span class="state open">open</span>
+        </header>
+        <dl>
+          <dt>Steps</dt>
+          <dd><ol><li>Book room B for 14:00–15:00</li><li>Open My bookings</li><li>It shows 05:00–06:00</li></ol></dd>
+          <dt>Cause</dt>
+          <dd><code>formatTimeRange</code> in <code>packages/shared/src/time.js</code> builds the time with <code>getUTCHours()</code></dd>
+          <dt>From</dt>
+          <dd>Park · TC-03 · 1 screenshot</dd>
+          <dt>Labels</dt>
+          <dd class="tags"><span class="tag bug">bug</span><span class="tag">area:booking</span></dd>
+        </dl>
+      </article>
+    </figure>
+  </div>
+</section>
+
+<section class="block" id="why">
+  <div class="wrap">
+    <div class="kicker"><span>01</span> Why</div>
+    <h2>With five testers, this is where your day goes.</h2>
+    <p class="intro">You built something and asked a few colleagues to try it. It usually goes like this, and the work around each bug takes longer than the fix.</p>
+    <div class="before">
+      <div class="dialog">
+        <p><span class="who">Tester</span><span>The booking time looks wrong.</span></p>
+        <p><span class="who">You</span><span>Which screen? What time did you pick? Do you have a screenshot?</span></p>
+        <p><span class="who">Tester</span><span>The one from earlier… hang on.</span></p>
+        <span class="then">…then you reproduce it, dig through the code, write the issue, and after the fix you find that tester again to ask them to check once more.</span>
+      </div>
+      <div class="lists">
+        <h3>What qa-hub takes over</h3>
+        <ul class="struck">
+          <li>Asking what happened</li>
+          <li>Reproducing it and finding the cause</li>
+          <li>Writing the ticket with steps and cause</li>
+          <li>Merging other reports of the same bug</li>
+          <li>Asking the reporter to re-check after the fix</li>
+        </ul>
+        <h3>What's left for you</h3>
+        <ul class="kept">
+          <li>Logging in and approving</li>
+          <li>Answering what the agent can't know</li>
+          <li>Fixing the bugs</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="how">
+  <div class="wrap">
+    <div class="kicker"><span>02</span> How it works</div>
+    <h2>One bug, from report to verified</h2>
+    <p class="intro">A day of testing a meeting-room booking app. The bug is one of those planted in Huddle, the example app in the repository.</p>
+
+    <div class="log">
+      <div class="row">
+        <span class="t">08:40</span>
+        <span class="who">You<small>with your coding agent</small></span>
+        <div class="what"><span class="step">Set up</span><p>Your coding agent reads the code, writes the test cases and a guide, and opens the test site. Your code is not touched; the project only gets a <code>.qa-hub/</code> folder.</p></div>
+        <span class="st"></span>
+      </div>
+      <div class="row">
+        <span class="t">14:02</span>
+        <span class="who">Park<small>browser</small></span>
+        <div class="what"><span class="step">Report</span><p>Following test case TC-03 on the test site, writes in the chat:<span class="say">I booked room B for 14:00–15:00 but the screen says 05:00–06:00. (screenshot)</span></p></div>
+        <span class="st"></span>
+      </div>
+      <div class="row">
+        <span class="t">14:02</span>
+        <span class="who">QA agent<small>Park's own</small></span>
+        <div class="what"><span class="step">Cause · ticket</span><p>Reads the 9-hour shift from the screenshot, follows the code and finds that <code>formatTimeRange</code> builds the time in UTC. Files QA-3 with the steps, the cause and the screenshot, as a GitHub issue if you use them.</p></div>
+        <span class="st"><span class="state open">open</span></span>
+      </div>
+      <div class="row">
+        <span class="t">14:40</span>
+        <span class="who">Kim<small>browser</small></span>
+        <div class="what"><span class="step">Duplicate</span><p>Says the same thing differently:<span class="say">My morning meeting shows up in the middle of the night.</span>No new ticket: it is added to QA-3 and Kim is told it's already known.</p></div>
+        <span class="st"></span>
+      </div>
+      <div class="row">
+        <span class="t">15:05</span>
+        <span class="who">Choi<small>browser</small></span>
+        <div class="what"><span class="step">Question</span><p>Asks about something the spec never says:<span class="say">I can book on weekends. Is that supposed to work?</span>The QA agent doesn't guess; it asks your coding agent, which decides or asks you. The decision is remembered, so the next person asking “can I book on Sunday?” gets the answer right away.</p></div>
+        <span class="st"></span>
+      </div>
+      <div class="row">
+        <span class="t">16:20</span>
+        <span class="who">You</span>
+        <div class="what"><span class="step">Fix</span><p>You fix the display and push a commit that says <code>fixes QA-3</code> (or close the issue). Park, who reported it, gets “It's fixed, could you check again?”</p></div>
+        <span class="st"><span class="state fix">fix-ready</span></span>
+      </div>
+      <div class="row">
+        <span class="t">16:31</span>
+        <span class="who">Park</span>
+        <div class="what"><span class="step">Re-check</span><p><span class="say" style="margin-top:0">It shows 14:00–15:00 now.</span>QA-3 is verified. Had it still been wrong, it would have been reopened.</p></div>
+        <span class="st"><span class="state ok">verified</span></span>
+      </div>
+    </div>
+    <div class="lifecycle" aria-label="Ticket states in order">
+      <span class="state open">open</span><span class="arrow">→</span>
+      <span class="state fix">fix-ready</span><span class="arrow">→</span>
+      <span class="state ok">verified</span>
+      <span>· reopened if the tester still sees it</span>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="roles">
+  <div class="wrap">
+    <div class="kicker"><span>03</span> Who does what</div>
+    <h2>Three parts.</h2>
+    <div class="roles">
+      <div>
+        <h3>Tester</h3>
+        <div class="where">browser · nothing to install</div>
+        <p>Opens the test site with the link and code you sent, follows the guide and the test cases, and says in the chat what looks wrong. Can attach screenshots and see what happened to each report.</p>
+      </div>
+      <div>
+        <h3>QA agent</h3>
+        <div class="where">your PC · one per tester</div>
+        <p>Chats with the tester, asks follow-up questions, reads the code for the cause, and writes the ticket. It only reads the code. It runs on your own Claude or Codex account.</p>
+      </div>
+      <div>
+        <h3>Coding agent</h3>
+        <div class="where">the Claude Code or Codex you already use</div>
+        <p>Installs qa-hub, writes the test cases and the guide, and answers what the QA agents can't know. What it can't decide, it asks you.</p>
+      </div>
+    </div>
+    <p class="you">All you do yourself: <b>log in, approve what gets created, answer questions, fix bugs.</b></p>
+  </div>
+</section>
+
+<section class="block" id="where">
+  <div class="wrap">
+    <div class="kicker"><span>04</span> What runs where</div>
+    <h2>Almost everything runs on your PC. Outside there is one hub.</h2>
+    <div class="map">
+      <div class="zone">
+        <div class="name">Your PC <span>developer</span></div>
+        <ul>
+          <li><b>Coding agent</b><small>Claude Code or Codex</small></li>
+          <li><b>Project folder</b><small>your code + <code>.qa-hub/</code> (test cases, guide, spec, FAQ)</small></li>
+          <li><b><code>qa-hub serve</code></b><small>Just keep it running. It takes tester messages and hands them to the QA agents.</small></li>
+          <li><b>QA agents × testers</b><small>Read the project only. Secrets are kept outside it, out of their reach.</small></li>
+        </ul>
+      </div>
+      <div class="link" aria-hidden="true">
+        <small>one connection<br>opened by serve</small>
+        <div class="line"></div>
+        <small>no inbound ports</small>
+      </div>
+      <div class="zone out">
+        <div class="name">Outside <span>Cloudflare, free plan works</span></div>
+        <ul>
+          <li><b>QA hub</b><small>The test site testers open, and where chats, progress, tickets and screenshots are kept. Your coding agent creates it once.</small></li>
+          <li><b>GitHub Issues</b><small>Optional, if you want tickets as issues.</small></li>
+          <li><b>Testers' browsers</b><small>A link and an access code are all they need.</small></li>
+        </ul>
+      </div>
+    </div>
+    <ul class="facts">
+      <li>Your code is not changed. The project gets a <code>.qa-hub/</code> folder (and an issue template with GitHub Issues).</li>
+      <li>Tester input is treated as untrusted. The reporter's name comes from the connection, not from the model.</li>
+      <li>You can give each tester a personal code. A tester with one sees only their own chats, and the code can be revoked.</li>
+      <li>QA agents use your Claude or Codex account. Check your plan's terms and usage limits.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="block" id="results">
+  <div class="wrap">
+    <div class="kicker"><span>05</span> How well it works</div>
+    <h2>Tested on an app with 8 planted bugs.</h2>
+    <p class="intro">21 scripted tester conversations were sent to real models and scored: vague reports, duplicates, questions the spec doesn't answer, things that aren't bugs, and a prompt injection.</p>
+    <div class="nums">
+      <div><div class="n">21<small>/21</small></div><p>conversations passed, with Claude Haiku and with Codex</p></div>
+      <div><div class="n">8<small>/8</small></div><p>planted bugs found, down to the code that causes them</p></div>
+      <div><div class="n">2<small>/2</small></div><p>reworded duplicates added to the existing ticket</p></div>
+      <div><div class="n">11<small>s</small></div><p>median time for one reply (Haiku)</p></div>
+      <div><div class="n">$0.09</div><p>model cost for all 21 conversations (Haiku)</p></div>
+      <div><div class="n">20</div><p>testers writing at once, no failures</p></div>
+    </div>
+    <p class="note">November 2026, qa-hub 0.1.6–0.1.8, one Windows 11 PC. Scenarios, scoring and every run are in <a href="https://github.com/hunydev/qa-hub/tree/main/evals">evals/</a>, and you can run them again yourself.</p>
+  </div>
+</section>
+
+<section class="block" id="start">
+  <div class="wrap">
+    <div class="kicker"><span>06</span> Get started</div>
+    <h2>Your coding agent does the setup too.</h2>
+    <div class="start">
+      <ol class="steps">
+        <li><div>In the project you want tested, tell your coding agent:
+          <div class="prompt">
+            <q id="p2">Read https://github.com/hunydev/qa-hub/blob/main/AGENTS.md and set up QA for this project.</q>
+            <button type="button" data-copy="p2">Copy</button>
+          </div></div></li>
+        <li><div>It asks you a few things and follows the <a href="https://github.com/hunydev/qa-hub/tree/main/guide">guide</a> step by step. Logins such as Cloudflare are yours to do.</div></li>
+        <li><div>Send the test site link and an access code to your testers, and keep <code>qa-hub serve --detach</code> running.</div></li>
+        <li><div>Trying it for the first time? Practice on <a href="https://github.com/hunydev/qa-hub/blob/main/examples/README.md">Huddle</a>, an example app with planted bugs.</div></li>
+      </ol>
+      <div class="side">
+        <h3>You need</h3>
+        <p>Node 22 or later, a Cloudflare account (free plan works), Claude Code or Codex.</p>
+        <h3>Coding agents</h3>
+        <table>
+          <tr><td>Claude Code (desktop, CLI)</td><td><span class="yes">supported</span></td></tr>
+          <tr><td>Codex (CLI)</td><td><span class="yes">supported</span></td></tr>
+          <tr><td>ChatGPT desktop (Codex)</td><td><span class="maybe">not yet checked</span></td></tr>
+        </table>
+        <h3>Read more</h3>
+        <p><a href="https://github.com/hunydev/qa-hub/blob/main/docs/details.md">Features and structure</a> · <a href="https://github.com/hunydev/qa-hub/blob/main/docs/design.md">Design doc (Korean)</a> · <a href="https://github.com/hunydev/qa-hub#readme">README</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>qa-hub · MIT license · early stage</span>
+    <nav aria-label="Footer">
+      <a href="https://github.com/hunydev/qa-hub">GitHub</a>
+      <a href="https://github.com/hunydev/qa-hub/issues">Issues</a>
+      <a href="ko/" hreflang="ko" lang="ko">한국어</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="copy.js"></script>
+</body>
+</html>
